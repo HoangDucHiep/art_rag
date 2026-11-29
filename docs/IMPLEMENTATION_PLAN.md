@@ -228,9 +228,11 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 - **Kết quả verify (2026-11-29)**: `tests/test_fuse.py` **46 passed**; toàn suite **587 passed** (541 + 46). API gồm `minmax_normalize`, `rrf_score`, `branch_weights`, `weights_from_config`, `propagate_bio`, `fuse`, `fuse_from_config` + CLI `python -m artrag.pipeline.fuse fuse --clip ... --text ... --qtype ...`.
 - **Đối chiếu §5.3**: minmax chuẩn hóa **riêng trong từng nhánh** (tác phẩm vắng mặt ở nhánh nào → 0 ở nhánh đó); danh sách 1 phần tử hoặc tất cả bằng nhau → 1.0 (không chia cho 0); RRF `Σ 1/(k+rank)` với `k=60`; trọng số theo QType đọc từ `retrieval.branch_weights` (`VISUAL/CONTENT 0.6/0.4`, `IDENTIFY 0.8/0.2`, `GENERAL 0.5/0.5`, còn lại `default_meta 0.2/0.8`); `bio_propagation=0.8` lan điểm chunk `artist_bio` (854 chunk, không gắn artwork) sang tác phẩm cùng họa sĩ bằng `max(diểm_cũ, điểm_bio×0.8)` — **không** tạo ứng viên mới; điểm **raw** luôn được giữ (`s_clip_raw`/`s_text_raw`) cho gate abstention §5.5.
 
-### [ ] T4.3 Retriever lai (§5.3)
-- **Files**: `src/artrag/pipeline/retrieve.py`.
+### [x] T4.3 Retriever lai (§5.3)
+- **Files**: `src/artrag/pipeline/retrieve.py`, `tests/test_retrieve.py`.
 - **Verify**: `uv run python -m artrag.pipeline.retrieve "Ai vẽ bức tranh hai anh em chèo thuyền đua?" --top 10` → in bảng (rank, artwork_id, title, s_clip, s_text, s_fused); `cma-151904` nằm trong top-3. Thêm `--image tests/fixtures/eakins.jpg` → top-1 là `cma-151904`.
+- **Kết quả verify (2026-11-29)**: `tests/test_retrieve.py` **21 passed**. API: `retrieve(cfg, query, ...) -> RetrievalResult`, `group_text_hits`, `artist_of_artwork`, `search_clip` (nhánh A/A'), `search_text` (nhánh B), CLI `python -m artrag.pipeline.retrieve "<câu hỏi>" --top N [--image PATH] [--json]`.
+- **Đối chiếu §5.3**: nhiều chunk cùng tác phẩm → `s_text(a) = max` điểm chunk (giữ `chunk_id` của chunk điểm cao nhất); chunk `artist_bio` (854 chunk, không gắn artwork) tách riêng theo artist rồi **lan truyền** `× bio_propagation=0.8` sang tác phẩm cùng họa sĩ bằng `max(diểm_cũ, điểm_bio×0.8)` — không tạo ứng viên mới; nhánh CLIP dùng `clip_text` (template T1) và **thay bằng** nhanh A' (CLIP image→image) khi có ảnh upload; nhánh B embed **câu hỏi gốc** bằng BGE-M3 (đa ngôn ngữ, không cần dịch); fuse theo `retrieval.*` + `query.title_boost`; điểm raw (`s_clip_raw`/`s_text_raw`) được giữ cho gate abstention §5.5. **Nhánh lỗi không làm sập pipeline**: lỗi một nhánh được ghi vào `latency["*_error"]` và nhánh còn lại vẫn trả kết quả.
 
 ### [ ] T4.4 BLIP-ITM rerank (§5.4)
 - **Files**: `src/artrag/pipeline/rerank.py`, `tests/test_rerank_combine.py` (phần kết hợp điểm là hàm thuần).

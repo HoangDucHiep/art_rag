@@ -412,6 +412,7 @@ def search_text(
         rec = chunk_info.get(chunk_id, {})
         artwork_id = str(rec.get("artwork_id") or "-")
         field = str(rec.get("field") or "-")
+        artist_id = str(rec.get("artist_id") or "")
         raw_text = str(rec.get("text") or "")
         snippet = format_snippet(raw_text)
 
@@ -420,6 +421,7 @@ def search_text(
                 "rank": rank,
                 "chunk_id": chunk_id,
                 "artwork_id": artwork_id,
+                "artist_id": artist_id,
                 "field": field,
                 "score": float(score),
                 "text": snippet,
