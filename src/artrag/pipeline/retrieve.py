@@ -1,18 +1,18 @@
-"""Retriever lai: CLIP + BGE-M3 -> fuse (SYSTEM_DESIGN 5.3).
+"""Retriever lại: CLIP + BGE-M3 -> fuse (SYSTEM_DESIGN 5.3).
 
-File nay ghep hai nhanh truy xuat va hop nhat bang `artrag.pipeline.fuse`:
+File này ghép hai nhánh truy xuất và hợp nhất bằng `artrag.pipeline.fuse`:
 
-1. **Nhanh A** — CLIP text->image: encode `clip_text` -> FAISS anh -> top `n_clip`.
-   Neu co **anh upload** thi nhanh A' (CLIP image->image) thay theo nhanh A.
-2. **Nhanh B** — BGE-M3 -> chunks: encode **cau hoi goc** (BGE-M3 da ngon ngu
-   nen khong can dich) -> top `n_text` chunk -> gom ve cap tac pham
-   (`s_text(a) = max` diem cac chunk cua tac pham a).
-3. Chunk `artist_bio` (khong gan artwork) duoc **lan truyen** sang cac tac pham
-   cua cung hoa si voi he so `bio_propagation`.
-4. **Fuse** cap tac pham -> `s_fused`, lay top `top_n`.
+1. **Nhánh A** — CLIP text->image: encode `clip_text` -> FAISS ảnh -> top `n_clip`.
+   Nếu có **ảnh upload** thì nhánh A' (CLIP image->image) thay theo nhánh A.
+2. **Nhánh B** — BGE-M3 -> chunks: encode **câu hỏi gốc** (BGE-M3 đa ngôn ngữ
+   nên không cần dịch) -> top `n_text` chunk -> gom về cấp tác phẩm
+   (`s_text(a) = max` điểm các chunk của tác phẩm a).
+3. Chunk `artist_bio` (không gán artwork) được **lan truyền** sang các tác phẩm
+   của cùng họa sĩ với hệ số `bio_propagation`.
+4. **Fuse** cấp tác phẩm -> `s_fused`, lấy top `top_n`.
 
-Ke mot index thi co the tra ra nhieu chunk cua cung mot tac pham; ham nay gom
-ve cap tac pham va giu chunk tot nhat.
+Khi một index có thể trả ra nhiều chunk của cùng một tác phẩm; hàm này gom
+về cấp tác phẩm và giữ chunk tốt nhất.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import argparse
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 from artrag.config import Config, load_config
 from artrag.errors import ArtragError
@@ -33,18 +33,18 @@ from artrag.pipeline.fuse import (
     weights_from_config,
 )
 
-#: Khoi chunk `artist_bio` (khong gan artwork, chi gan artist).
+#: Khởi chunk `artist_bio` (không gán artwork, chỉ gán artist).
 BIO_FIELD = "artist_bio"
 
 
 @dataclass
 class RetrievedItem:
-    """Mot tac pham sau khi gom tu hai nhanh va fuse.
+    """Một tác phẩm sau khi gom từ hai nhánh và fuse.
 
-    - ``s_clip_raw`` / ``s_text_raw``: diem raw (cosine) cua tung nhanh.
-    - ``s_fused``: diem da chuẩn hoa va ghep trong so.
-    - ``bio_score``: diem chunk `artist_bio` da lan toi tac pham nay (0 neu khong co).
-    - ``chunk_id`` / ``chunk_field`` / ``chunk_text``: chunk tot nhat cua nhanh van ban.
+    - ``s_clip_raw`` / ``s_text_raw``: điểm raw (cosine) của từng nhánh.
+    - ``s_fused``: điểm đã chuẩn hóa và ghép trọng số.
+    - ``bio_score``: điểm chunk `artist_bio` đã lan tới tác phẩm này (0 nếu không có).
+    - ``chunk_id`` / ``chunk_field`` / ``chunk_text``: chunk tốt nhất của nhánh văn bản.
     """
 
     artwork_id: str
@@ -65,7 +65,7 @@ class RetrievedItem:
     extra: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        """Chuyen sang dict de ghi vao trace / JSON."""
+        """Chuyển sang dict để ghi vào trace / JSON."""
         return {
             "artwork_id": self.artwork_id,
             "title": self.title,
@@ -87,7 +87,7 @@ class RetrievedItem:
 
 @dataclass
 class RetrievalResult:
-    """Ket qua trai cua retriever lai."""
+    """kết quả trái của retriever lại."""
 
     items: list[RetrievedItem] = field(default_factory=list)
     query: str = ""
@@ -99,7 +99,7 @@ class RetrievalResult:
     trace: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        """Chuyen sang dict de ghi vao trace / JSON."""
+        """Chuyển sang dict để ghi vào trace / JSON."""
         return {
             "query": self.query,
             "qtype": self.qtype,
@@ -113,19 +113,19 @@ class RetrievalResult:
 
 
 # ---------------------------------------------------------------------------
-# Gom chunk ve cap tac pham
+# Gom chunk về cấp tác phẩm
 # ---------------------------------------------------------------------------
 
 
 def group_text_hits(
     chunk_hits: Sequence[Mapping[str, Any]],
 ) -> tuple[list[BranchHit], dict[str, dict[str, Any]], dict[str, float]]:
-    """Gom cac chunk theo tac pham va tach ra chunk `artist_bio`.
+    """Gom các chunk theo tác phẩm và tách ra chunk `artist_bio`.
 
-    - Tra ve: (a) danh sach `BranchHit` cap tac pham voi diem = **max** diem chunk
-      cua tac pham do, (b) bang thong tin chunk tot nhat, (c) bang diem bio theo
+    - Trả về: (a) danh sách `BranchHit` cấp tác phẩm với điểm = **max** điểm chunk
+      của tác phẩm đó, (b) bảng thông tin chunk tốt nhất, (c) bảng điểm bio theo
       artist.
-    - Chunk `artist_bio` khong gan artwork -> tach rieng, khong dua vao (a).
+    - Chunk `artist_bio` không gán artwork -> tách riêng, không đưa vào (a).
     """
     best: dict[str, tuple[float, int, str]] = {}
     chunk_info: dict[str, dict[str, Any]] = {}
@@ -151,7 +151,7 @@ def group_text_hits(
             chunk_info[chunk_id] = dict(hit)
 
         if field == BIO_FIELD:
-            # Chunk bio khong gan artwork -> gom theo artist de lan truyen.
+            # Chunk bio không gán artwork -> gom theo artist để lan truyền.
             if artist_id:
                 current = bio_scores.get(artist_id)
                 if current is None or score > current:
@@ -206,7 +206,7 @@ def artist_of_artwork(cfg: Config) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Nhanh CLIP
+# Nhánh CLIP
 # ---------------------------------------------------------------------------
 
 
@@ -216,9 +216,9 @@ def search_clip(
     top_k: int,
     image_path: str | Path | None = None,
 ) -> list[dict[str, Any]]:
-    """Nhanh A (CLIP text->image) hoac A' (CLIP image->image khi co anh upload).
+    """Nhánh A (CLIP text->image) hoặc A' (CLIP image->image khi có ảnh upload).
 
-    - Khi co `image_path`: nhanh A' thay theo A (5.3).
+    - Khi có `image_path`: nhánh A' thay theo A (5.3).
     """
     from artrag.index.clip_index import index_dir as clip_index_dir  # noqa: PLC0415
     from artrag.index.vector_index import VectorIndex, compute_kb_hash  # noqa: PLC0415
@@ -264,7 +264,7 @@ def search_clip(
 
 
 # ---------------------------------------------------------------------------
-# Nhanh BGE-M3
+# Nhánh BGE-M3
 # ---------------------------------------------------------------------------
 
 
@@ -274,7 +274,7 @@ def search_text(
     top_k: int,
     variants: bool = False,
 ) -> list[dict[str, Any]]:
-    """Nhanh B (BGE-M3 -> chunks). Embed **cau hoi goc**, khong can dich."""
+    """Nhánh B (BGE-M3 -> chunks). Embed **câu hỏi gốc**, không cần dịch."""
     from artrag.index.text_index import search_text as text_search  # noqa: PLC0415
 
     return text_search(cfg, query, top_k=top_k, variants=variants)
@@ -301,40 +301,42 @@ def retrieve(
     translator: Any = None,
     plan: Any = None,
 ) -> RetrievalResult:
-    """Trai cuu lai va tra ve `RetrievalResult`.
+    """Truy xuất lại và trả về `RetrievalResult`.
 
-    - `plan`: `QueryPlan` (tu T4.1) — neu co, dung `qtype`/`clip_text`/title cua
-      plan thay vi gia tri truyen vao.
-    - `translator`: dung khi `query` la tieng Viet va can dich cho nhanh CLIP.
+    - `plan`: `QueryPlan` (từ T4.1) — nếu có, dùng `qtype`/`clip_text`/title của
+      plan thay vì giá trị truyền vào.
+    - `translator`: dùng khi `query` là tiếng Việt và cần dịch cho nhánh CLIP.
     """
     p = config_paths_of(cfg)
     timings: dict[str, float] = {}
 
     # -- QueryPlan (T4.1) ------------------------------------------------
-    if plan is not None:
-        qtype = qtype or str(getattr(plan, "qtype", "") or "")
-        clip_text = clip_text or str(getattr(plan, "clip_text", "") or "")
-        translated_en = translated_en or str(getattr(plan, "translated_en", "") or "")
-        matched_title = matched_title or getattr(plan, "matched_title", None)
-        if title_artwork_id is None and matched_title:
-            title_artwork_id = _artwork_id_for_title(p.kb, matched_title)
-    elif translator is not None:
+    # Luôn dựng QueryPlan (kể cả khi không có translator) để lấy `qtype` và
+    # `clip_text`: nhánh CLIP cần văn bản **tiếng Anh** đã qua template T1,
+    # còn trọng số fuse và chế độ rerank phụ thuộc `qtype`.
+    if plan is None:
         from artrag.pipeline.query import build_query_plan  # noqa: PLC0415
 
-        plan = build_query_plan(query, cfg=cfg, translator=translator)
-        qtype = qtype or plan.qtype
-        clip_text = clip_text or plan.clip_text
-        translated_en = translated_en or plan.translated_en
-        matched_title = matched_title or plan.matched_title
-        if title_artwork_id is None and plan.matched_title:
-            title_artwork_id = _artwork_id_for_title(p.kb, plan.matched_title)
+        plan = build_query_plan(
+            query,
+            cfg=cfg,
+            translator=translator,
+            kb_titles=_kb_titles_for(cfg),
+        )
+
+    qtype = qtype or str(getattr(plan, "qtype", "") or "")
+    clip_text = clip_text or str(getattr(plan, "clip_text", "") or "")
+    translated_en = translated_en or str(getattr(plan, "translated_en", "") or "")
+    matched_title = matched_title or getattr(plan, "matched_title", None)
+    if title_artwork_id is None and matched_title:
+        title_artwork_id = _artwork_id_for_title(p.kb, matched_title)
 
     clip_text = clip_text or query
     top_n = int(top_n if top_n is not None else cfg.get("retrieval.top_n", 20) or 20)
     n_clip = int(n_clip if n_clip is not None else cfg.get("retrieval.n_clip", 50) or 50)
     n_text = int(n_text if n_text is not None else cfg.get("retrieval.n_text", 100) or 100)
 
-    # -- Nhanh A / A': CLIP ------------------------------------------------
+    # -- Nhánh A / A': CLIP ------------------------------------------------
     clip_hits: list[BranchHit] = []
     started = time.perf_counter()
     try:
@@ -348,23 +350,23 @@ def retrieve(
             for item in raw_clip
         ]
         timings["clip"] = time.perf_counter() - started
-    except Exception as exc:  # noqa: BLE001 - nhanh CLIP that -> van chay nhanh B
+    except Exception as exc:  # noqa: BLE001 - nhánh CLIP thất -> vẫn chạy nhánh B
         timings["clip"] = time.perf_counter() - started
         timings["clip_error"] = str(exc)
 
-    # -- Nhanh B: BGE-M3 ---------------------------------------------------
+    # -- Nhánh B: BGE-M3 ---------------------------------------------------
     started = time.perf_counter()
     chunk_hits: list[dict[str, Any]] = []
     try:
         chunk_hits = search_text(cfg, query, n_text, variants=variants)
         timings["text"] = time.perf_counter() - started
-    except Exception as exc:  # noqa: BLE001 - nhanh B that -> van chay nhanh A
+    except Exception as exc:  # noqa: BLE001 - nhánh B thất -> vẫn chạy nhánh A
         timings["text"] = time.perf_counter() - started
         timings["text_error"] = str(exc)
 
     grouped, chunk_info, bio_scores = group_text_hits(chunk_hits)
 
-    # -- Lan truyen bio ----------------------------------------------------
+    # -- Lan truyền bio ----------------------------------------------------
     bio_applied = 0.0
     if bio_scores and grouped:
         factor = float(cfg.get("retrieval.bio_propagation", 0.8) or 0.0)
@@ -383,7 +385,7 @@ def retrieve(
     )
     timings["fuse"] = time.perf_counter() - started
 
-    # -- Ghep thong tin tu KB ----------------------------------------------
+    # -- Ghép thông tin từ KB ----------------------------------------------
     meta = _artwork_meta(p.kb)
 
     items: list[RetrievedItem] = []
@@ -409,7 +411,7 @@ def retrieve(
             )
         )
 
-    # Diem bio da lan toi tung tac pham (de ghi ra trace).
+    # Điểm bio đã lan tới từng tác phẩm (để ghi ra trace).
     if bio_scores:
         artist_map = artist_of_artwork(cfg)
         bio_by_artwork: dict[str, float] = {}
@@ -449,6 +451,41 @@ def config_paths_of(cfg: Config) -> Any:
     from artrag.config import paths  # noqa: PLC0415
 
     return paths(cfg)
+
+
+def _kb_titles_for(cfg: Config) -> list[str]:
+    """Danh sách tiêu đề trong KB (dùng khớp tiêu đề trích trong ngoặc kép)."""
+    from artrag.pipeline.query import load_kb_titles  # noqa: PLC0415
+
+    try:
+        return load_kb_titles(cfg)
+    except Exception:  # noqa: BLE001 - thiếu KB thì bỏ qua khớp tiêu đề
+        return []
+
+
+def _build_cli_translator(cfg: Config) -> Any:
+    """Dựng bộ dịch cho CLI theo `query.translator`.
+
+    Nếu cấu hình dùng model dịch thật thì nạp (cần GPU/CPU); nếu lỗi thì bỏ
+    qua — CLI vẫn chạy được, chỉ là nhánh CLIP dùng câu hỏi gốc.
+    """
+    from artrag.pipeline.query import build_translator  # noqa: PLC0415
+
+    try:
+        return build_translator(cfg)
+    except Exception:  # noqa: BLE001 - không nạp được model dịch thì bỏ qua
+        return None
+
+
+def _force_utf8_stdout() -> None:
+    """Ép stdout dùng UTF-8 (Windows console cp1252 không in được tiếng Việt)."""
+    import sys  # noqa: PLC0415
+
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except Exception:  # noqa: BLE001 - stdout đặc biệt thì bỏ qua
+            pass
 
 
 def _artwork_meta(kb_dir: Path) -> dict[str, dict[str, Any]]:
@@ -492,27 +529,27 @@ def build_arg_parser() -> argparse.ArgumentParser:
     """Bộ tham số cho `python -m artrag.pipeline.retrieve`."""
     parser = argparse.ArgumentParser(
         prog="python -m artrag.pipeline.retrieve",
-        description="Truy xuat lai (CLIP + BGE-M3) va in bang ket qua.",
+        description="truy xuất lại (CLIP + BGE-M3) và in bảng kết quả.",
     )
-    parser.add_argument("query", help="cau hoi (tieng Viet hoac tieng Anh)")
-    parser.add_argument("--top", type=int, default=10, help="so ket qua in ra")
+    parser.add_argument("query", help="câu hỏi (tiếng Việt hoặc tiếng Anh)")
+    parser.add_argument("--top", type=int, default=10, help="số kết quả in ra")
     parser.add_argument(
         "--image",
         default=None,
-        help="duong dan anh upload (khi co, nhanh A' thay theo nhanh A)",
+        help="đường dẫn ảnh upload (khi có, nhánh A' thay theo nhánh A)",
     )
-    parser.add_argument("--profile", default=None, help="profile config (mac dinh: local)")
+    parser.add_argument("--profile", default=None, help="profile config (mặc định: local)")
     parser.add_argument(
         "--set",
         dest="overrides",
         action="append",
         default=[],
-        help="ghi de config, vd --set retrieval.top_n=20",
+        help="ghi đè config, vd. --set retrieval.top_n=20",
     )
     parser.add_argument(
         "--json",
         action="store_true",
-        help="in ket qua dang JSON thay vi bang",
+        help="in kết quả dạng JSON thay vì bảng",
     )
     return parser
 
@@ -521,6 +558,7 @@ def main(argv: list[str] | None = None) -> int:
     """Điểm vào của `python -m artrag.pipeline.retrieve`."""
     args = build_arg_parser().parse_args(argv)
     cfg = load_config(profile=args.profile, overrides=args.overrides)
+    _force_utf8_stdout()
 
     try:
         result = retrieve(
@@ -528,9 +566,10 @@ def main(argv: list[str] | None = None) -> int:
             args.query,
             top_n=args.top,
             image_path=args.image,
+            translator=_build_cli_translator(cfg),
         )
     except ArtragError as exc:
-        print(f"LOI: {exc}")
+        print(f"LỖI: {exc}")
         return 1
 
     if args.json:
@@ -539,13 +578,13 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
         return 0
 
-    print(f"Cau hoi: {result.query}")
+    print(f"Câu hỏi: {result.query}")
     print(f"QType  : {result.qtype or '-'}")
     print(f"clip_text: {result.clip_text}")
     latency = ", ".join(
         f"{key}={value:.3f}s" for key, value in result.latency.items() if "error" not in key
     )
-    print(f"Do tre: {latency}")
+    print(f"Độ trễ: {latency}")
     print()
     print(f"{'#':>3}  {'artwork_id':<14}  {'s_fused':>8}  {'s_clip':>7}  {'s_text':>7}  title")
     for rank, item in enumerate(result.items, start=1):

@@ -21,7 +21,7 @@ import argparse
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Sequence
 
 from artrag.config import Config, load_config
 from artrag.pipeline.fuse import minmax_normalize
@@ -268,27 +268,49 @@ def rerank_items(
             weights=(float(w_clip), float(w_blip)),
         )
 
-    from artrag.models import loaders  # noqa: PLC0415,F401 - đăng ký loader
-    from artrag.models.inference import itm_score  # noqa: PLC0415
-    from artrag.registry import create_registry  # noqa: PLC0415
-
+    # §5.4: "Lỗi hoặc hết VRAM ở bước này thì bỏ qua rerank và dùng `s_fused`
+    # (ghi `degraded` trong trace)." -> mọi lỗi (nạp model, hết VRAM, ảnh hỏng)
+    # đều phải degrade chứ không được làm sập pipeline.
     started = time.perf_counter()
-    registry = create_registry(cfg)
-    model_name = str(cfg.get("index.blip_itm_model", "blip_itm") or "blip_itm")
-    handle = registry.get(model_name)
+    try:
+        from artrag.models import loaders  # noqa: PLC0415,F401 - đăng ký loader
+        from artrag.models.inference import itm_score  # noqa: PLC0415
+        from artrag.registry import create_registry  # noqa: PLC0415
 
-    from PIL import Image  # noqa: PLC0415
+        registry = create_registry(cfg)
+        model_name = str(cfg.get("index.blip_itm_model", "blip_itm") or "blip_itm")
+        handle = registry.get(model_name)
 
-    itm_values: list[float] = []
-    missing_images: list[str] = []
-    for artwork_id in artwork_ids:
-        image_path = _image_path_for(cfg, artwork_id)
-        if image_path is None:
-            missing_images.append(artwork_id)
-            itm_values.append(0.0)
-            continue
-        with Image.open(image_path) as image:
-            itm_values.append(float(itm_score(handle, image.convert("RGB"), clip_text)))
+        from PIL import Image  # noqa: PLC0415
+
+        itm_values: list[float] = []
+        missing_images: list[str] = []
+        for artwork_id in artwork_ids:
+            image_path = _image_path_for(cfg, artwork_id)
+            if image_path is None:
+                missing_images.append(artwork_id)
+                itm_values.append(0.0)
+                continue
+            with Image.open(image_path) as image:
+                itm_values.append(float(itm_score(handle, image.convert("RGB"), clip_text)))
+    except Exception as exc:  # noqa: BLE001 - degrade theo §5.4, không sập pipeline
+        degraded = [
+            RerankedItem(
+                artwork_id=artwork_id,
+                s_fused=value,
+                s_final=value,
+                rank=rank,
+            )
+            for rank, (artwork_id, value) in enumerate(zip(artwork_ids, fused), start=1)
+        ]
+        return RerankResult(
+            items=degraded,
+            skipped=True,
+            reason=f"degraded: {exc}",
+            latency_seconds=time.perf_counter() - started,
+            weights=(float(w_clip), float(w_blip)),
+            trace={"degraded": True, "error": f"{type(exc).__name__}: {exc}"},
+        )
 
     ranked = rank_items(
         artwork_ids,
@@ -309,6 +331,7 @@ def rerank_items(
             "n_candidates": len(artwork_ids),
             "missing_images": missing_images,
             "clip_text": clip_text,
+            "degraded": False,
         },
     )
 
@@ -357,10 +380,19 @@ def main(argv: list[str] | None = None) -> int:
     """Điểm vào của `python -m artrag.pipeline.rerank`."""
     args = build_arg_parser().parse_args(argv)
     cfg = load_config(profile=args.profile, overrides=args.overrides)
+    _force_utf8_stdout()
 
-    from artrag.pipeline.retrieve import retrieve  # noqa: PLC0415
+    from artrag.pipeline.retrieve import (  # noqa: PLC0415
+        _build_cli_translator,
+        retrieve,
+    )
 
-    result = retrieve(cfg, args.query, top_n=args.top)
+    result = retrieve(
+        cfg,
+        args.query,
+        top_n=args.top,
+        translator=_build_cli_translator(cfg),
+    )
 
     mode = args.mode or str(cfg.get("rerank.mode", "visual_only") or "visual_only")
     w_clip = args.w[0] if args.w else None
@@ -386,13 +418,13 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0
 
-    print(f"Cau hoi: {result.query}  (QType={result.qtype or '-'})")
+    print(f"Câu hỏi: {result.query}  (QType={result.qtype or '-'})")
     print(
         f"Rerank: mode={mode} w=({reranked.weights[0]:.2f}, {reranked.weights[1]:.2f}) "
-        f"{'BO QUA' if reranked.skipped else ''} {reranked.reason}"
+        f"{'BỎ QUA' if reranked.skipped else ''} {reranked.reason}"
     )
     if not reranked.skipped:
-        print(f"Latency rerank: {reranked.latency_seconds:.2f}s")
+        print(f"Độ trễ rerank: {reranked.latency_seconds:.2f}s")
     print()
     print(f"{'#':>3}  {'artwork_id':<14}  {'s_fused':>8}  {'s_itm':>7}  {'s_final':>8}")
     for item in reranked.items[: max(1, int(args.out))]:

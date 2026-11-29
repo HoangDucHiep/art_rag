@@ -99,6 +99,13 @@ def _mock_branches(clip: list[dict[str, Any]], text: list[dict[str, Any]]):
     )
 
 
+def _write_tiny_jpeg(path: Path) -> None:
+    """Ghi một ảnh JPEG 2x2 tối giản (PIL có sẵn trong môi trường)."""
+    from PIL import Image
+
+    Image.new("RGB", (2, 2), color=(120, 30, 200)).save(path, format="JPEG")
+
+
 # ---------------------------------------------------------------------------
 # Gom chunk ve cap tac pham
 # ---------------------------------------------------------------------------
@@ -372,3 +379,171 @@ def test_retrieved_item_to_dict_is_json_safe() -> None:
     payload = item.to_dict()
     assert payload["artwork_id"] == "cma-1"
     assert payload["s_clip_raw"] is None
+
+
+# ---------------------------------------------------------------------------
+# Ràng buộc đúng của §5.3: nhánh A dùng `clip_text`, nhánh B dùng câu hỏi gốc,
+# nhánh A' thay A khi có ảnh upload.
+# ---------------------------------------------------------------------------
+
+
+def test_clip_branch_receives_clip_text_not_raw_query(tmp_path: Path) -> None:
+    """§5.3: nhánh A embed `clip_text` (tiếng Anh qua template T1), không phải
+    câu hỏi tiếng Việt thô."""
+    cfg = _dummy_config(tmp_path)
+    _write_kb(tmp_path)
+    seen: dict[str, Any] = {}
+
+    def fake_search_clip(_cfg, clip_text, top_k, image_path=None):
+        seen["clip_text"] = clip_text
+        seen["top_k"] = top_k
+        seen["image_path"] = image_path
+        return []
+
+    with patch("artrag.pipeline.retrieve.search_clip", side_effect=fake_search_clip):
+        with patch("artrag.pipeline.retrieve.search_text", side_effect=lambda *a, **k: []):
+            retrieve(cfg, "Ai vẽ bức tranh hai anh em?", top_n=5)
+
+    assert seen["clip_text"], "nhánh A phải nhận clip_text khác rỗng"
+    assert seen["clip_text"] != "Ai vẽ bức tranh hai anh em?"
+
+
+def test_text_branch_receives_raw_query(tmp_path: Path) -> None:
+    """§5.3: nhánh B embed **câu hỏi gốc** (BGE-M3 đa ngôn ngữ, không dịch)."""
+    cfg = _dummy_config(tmp_path)
+    _write_kb(tmp_path)
+    seen: dict[str, Any] = {}
+
+    def fake_search_text(_cfg, query, top_k, variants=False):
+        seen["query"] = query
+        seen["top_k"] = top_k
+        return []
+
+    with patch("artrag.pipeline.retrieve.search_clip", side_effect=lambda *a, **k: []):
+        with patch("artrag.pipeline.retrieve.search_text", side_effect=fake_search_text):
+            retrieve(cfg, "Ai vẽ bức tranh hai anh em?", top_n=5)
+
+    assert seen["query"] == "Ai vẽ bức tranh hai anh em?"
+
+
+def test_upload_image_is_forwarded_to_clip_branch(tmp_path: Path) -> None:
+    """§5.3: khi có ảnh upload, nhánh A' (image->image) thay thế nhánh A."""
+    cfg = _dummy_config(tmp_path)
+    _write_kb(tmp_path)
+    seen: dict[str, Any] = {}
+
+    def fake_search_clip(_cfg, clip_text, top_k, image_path=None):
+        seen["image_path"] = image_path
+        return []
+
+    image = tmp_path / "upload.jpg"
+    image.write_bytes(b"fake")
+
+    with patch("artrag.pipeline.retrieve.search_clip", side_effect=fake_search_clip):
+        with patch("artrag.pipeline.retrieve.search_text", side_effect=lambda *a, **k: []):
+            retrieve(cfg, "trong này có gì?", top_n=5, image_path=str(image))
+
+    assert seen["image_path"] == str(image)
+
+
+def test_clip_branch_uses_embed_image_when_image_given(tmp_path: Path) -> None:
+    """`search_clip` phải dùng `embed_image` (A') khi có ảnh, `embed_text` khi không."""
+    cfg = _dummy_config(tmp_path)
+    _write_kb(tmp_path)
+
+    calls: list[str] = []
+
+    def fake_embed_text(handle, text):
+        calls.append("text")
+        import numpy as np
+
+        return np.zeros((1, 512), dtype="float32")
+
+    def fake_embed_image(handle, image):
+        calls.append("image")
+        import numpy as np
+
+        return np.zeros((1, 512), dtype="float32")
+
+    class _Handle:
+        device = "cpu"
+
+    class _Index:
+        def search(self, query, k):
+            return []
+
+    from artrag.pipeline import retrieve as retrieve_module
+
+    image = tmp_path / "x.jpg"
+    _write_tiny_jpeg(image)
+
+    with patch("artrag.models.inference.embed_text", side_effect=fake_embed_text):
+        with patch("artrag.models.inference.embed_image", side_effect=fake_embed_image):
+            with patch(
+                "artrag.index.vector_index.VectorIndex.load",
+                return_value=_Index(),
+            ):
+                with patch(
+                    "artrag.registry.create_registry",
+                    return_value=type("R", (), {"get": lambda self, name: _Handle()})(),
+                ):
+                    # Nhánh A' (có ảnh) -> phải gọi embed_image.
+                    retrieve_module.search_clip(
+                        cfg, "a painting", top_k=3, image_path=str(image)
+                    )
+    assert calls == ["image"]
+
+
+def test_clip_branch_uses_embed_text_when_no_image(tmp_path: Path) -> None:
+    """Không có ảnh -> nhánh A dùng `embed_text` với văn bản qua template T1."""
+    cfg = _dummy_config(tmp_path)
+    _write_kb(tmp_path)
+
+    calls: list[str] = []
+
+    def fake_embed_text(handle, text):
+        calls.append("text")
+        import numpy as np
+
+        return np.zeros((1, 512), dtype="float32")
+
+    def fake_embed_image(handle, image):
+        calls.append("image")
+        import numpy as np
+
+        return np.zeros((1, 512), dtype="float32")
+
+    class _Handle:
+        device = "cpu"
+
+    class _Index:
+        def search(self, query, k):
+            return []
+
+    from artrag.pipeline import retrieve as retrieve_module
+
+    with patch("artrag.models.inference.embed_text", side_effect=fake_embed_text):
+        with patch("artrag.models.inference.embed_image", side_effect=fake_embed_image):
+            with patch(
+                "artrag.index.vector_index.VectorIndex.load",
+                return_value=_Index(),
+            ):
+                with patch(
+                    "artrag.registry.create_registry",
+                    return_value=type("R", (), {"get": lambda self, name: _Handle()})(),
+                ):
+                    retrieve_module.search_clip(cfg, "a painting", top_k=3)
+    assert calls == ["text"]
+
+
+def test_propagate_bio_default_factor_is_zero_point_eight() -> None:
+    """§5.3: hệ số lan truyền bio mặc định là 0.8."""
+    from artrag.pipeline.fuse import BranchHit, propagate_bio
+
+    hits = [BranchHit(artwork_id="cma-1", score=0.20, rank=1)]
+    out = propagate_bio(
+        hits,
+        {"artist-1": 0.50},
+        {"cma-1": "artist-1"},
+    )
+    assert out[0].score == pytest.approx(0.50 * 0.8)

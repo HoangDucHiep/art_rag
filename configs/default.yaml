@@ -65,6 +65,8 @@ index:
   caption_model: blip_cap
   caption_max_new_tokens: 30
   caption_num_beams: 3
+  # Model BLIP-ITM dùng cho bước rerank (SYSTEM_DESIGN 5.4).
+  blip_itm_model: blip_itm
 
 # Cấu hình registry (SYSTEM_DESIGN 6.2). Danh mục model nằm ở configs/models.yaml;
 # khối `models:` dưới đây chỉ chứa ghi đè theo profile/experiment/--set.
@@ -95,6 +97,7 @@ retrieval:
   n_text: 100
   top_n: 20
   fuse: minmax
+  rrf_k: 60
   bio_propagation: 0.8
   branch_weights:
     VISUAL: [0.6, 0.4]

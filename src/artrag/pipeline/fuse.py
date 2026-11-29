@@ -1,14 +1,14 @@
-"""Fuse: hop nhat diem hai nhanh truy xuat (SYSTEM_DESIGN 5.3).
+"""Fuse: hợp nhất điểm hai nhánh truy xuất (SYSTEM_DESIGN 5.3).
 
-Toan bo file nay la **ham thuan** (khong can GPU, khong can model) -> test duoc
-ngay. Cac ham chinh:
+Toàn bo file này là **hàm thuần** (không cần GPU, không cần model) -> test được
+ngay. Các hàm chính:
 
-1. ``minmax_normalize`` - chuan hoa min-max trong mot danh sach diem.
+1. ``minmax_normalize`` - chuẩn hóa min-max trong một danh sách điểm.
 2. ``rrf_score`` - Reciprocal Rank Fusion: ``sum 1/(k + rank)``.
-3. ``branch_weights`` - lay trong so nhanh theo QType tu config.
-4. ``propagate_bio`` - lan diem chunk ``artist_bio`` sang cac tac pham cua
-   cung hoa si, nhan he so ``bio_propagation``.
-5. ``fuse`` - hop nhat hai nhanh thanh diem ``s_fused`` cap tac pham.
+3. ``branch_weights`` - lấy trọng số nhánh theo QType từ config.
+4. ``propagate_bio`` - lan điểm chunk ``artist_bio`` sang các tác phẩm của
+   cùng họa sĩ, nhận hệ số ``bio_propagation``.
+5. ``fuse`` - hợp nhất hai nhánh thành điểm ``s_fused`` cấp tác phẩm.
 """
 
 from __future__ import annotations
@@ -20,30 +20,30 @@ from typing import Any, Iterable, Mapping, Sequence
 from artrag.config import Config
 from artrag.errors import ConfigError
 
-#: Hang so chuan hoa RRF mac dinh (cong thuc kinh dien cua Cormack et al.).
+#: Hằng số chuẩn hóa RRF mặc định (công thức kinh điện của Cormack et al.).
 DEFAULT_RRF_K = 60
 
-#: Trong so mac dinh khi khong tim thay cau hinh cho QType.
+#: Trọng số mặc định khi không tìm thấy cấu hình cho QType.
 DEFAULT_BRANCH_WEIGHTS = (0.5, 0.5)
 
 
 class FuseError(ConfigError):
-    """Loi khi tham so cua fuse khong hop le."""
+    """Lỗi khi tham số của fuse không hợp lệ."""
 
 
 # ---------------------------------------------------------------------------
-# Diem va nhanh
+# Điểm và nhánh
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class BranchHit:
-    """Mot ket qua trai tu mot nhanh truy xuat.
+    """Một kết quả trái từ một nhánh truy xuất.
 
-    - ``artwork_id``: id tac pham (``cma-...``).
-    - ``score``: diem raw (cosine) cua nhanh.
-    - ``rank``: thu tu trong danh sach ket qua cua nhanh (1 = tot nhat).
-    - ``chunk_id``: chunk tot nhat cua tac pham (chi nhanh văn ban).
+    - ``artwork_id``: id tác phẩm (``cma-...``).
+    - ``score``: điểm raw (cosine) của nhánh.
+    - ``rank``: thứ tự trong danh sách kết quả của nhánh (1 = tốt nhất).
+    - ``chunk_id``: chunk tốt nhất của tác phẩm (chỉ nhánh văn bản).
     """
 
     artwork_id: str
@@ -52,7 +52,7 @@ class BranchHit:
     chunk_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """Chuyen sang dict de ghi vao trace / JSON."""
+        """Chuyển sang dict để ghi vào trace / JSON."""
         return {
             "artwork_id": self.artwork_id,
             "score": self.score,
@@ -63,15 +63,15 @@ class BranchHit:
 
 @dataclass
 class FusedCandidate:
-    """Ket qua hop nhat cho mot tac pham.
+    """Kết quả hợp nhất cho một tác phẩm.
 
-    - ``artwork_id``: id tac pham.
-    - ``s_fused``: diem da chuan hoa va ghep trong so (dung de xep hang).
-    - ``s_clip_raw`` / ``s_text_raw``: diem raw cua tung nhanh (de gate
-      abstention, theo 5.3 "Giu lai diem raw").
-    - ``s_clip_norm`` / ``s_text_norm``: diem da chuan hoa cua tung nhanh.
-    - ``rank_clip`` / ``rank_text``: thu tu cua tac pham trong tung nhanh.
-    - ``title_boost``: muc tang dieu chinh do khop tieu de.
+    - ``artwork_id``: id tác phẩm.
+    - ``s_fused``: điểm đã chuẩn hóa và ghép trọng số (dùng để xếp hạng).
+    - ``s_clip_raw`` / ``s_text_raw``: điểm raw của từng nhánh (để gate
+      abstention, theo 5.3 "Giữ lại điểm raw").
+    - ``s_clip_norm`` / ``s_text_norm``: điểm đã chuẩn hóa của từng nhánh.
+    - ``rank_clip`` / ``rank_text``: thứ tự của tác phẩm trong từng nhánh.
+    - ``title_boost``: mức tăng điều chính độ khớp tiêu đề.
     """
 
     artwork_id: str
@@ -87,7 +87,7 @@ class FusedCandidate:
     extra: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        """Chuyen sang dict de ghi vao trace / JSON."""
+        """Chuyển sang dict để ghi vào trace / JSON."""
         return {
             "artwork_id": self.artwork_id,
             "s_fused": self.s_fused,
@@ -103,18 +103,18 @@ class FusedCandidate:
 
 
 # ---------------------------------------------------------------------------
-# Chuan hoa
+# Chuẩn hóa
 # ---------------------------------------------------------------------------
 
 
 def minmax_normalize(scores: Sequence[float]) -> list[float]:
-    """Chuan hoa min-max mot danh sach diem ve [0, 1].
+    """Chuẩn hóa min-max một danh sách điểm về [0, 1].
 
-    - Danh sach rong -> ``[]``.
-    - Chi mot phan tu -> ``[1.0]`` (khong chia cho 0).
-    - Tat ca phan tu bang nhau -> gan ``[1.0] ... [1.0]`` (khong chia cho 0);
-      nho rat quan trong vi truong hop nay xay ra khi nhanh chi tra ve mot
-      ket qua duy nhat.
+    - Danh sách rỗng -> ``[]``.
+    - Chỉ một phần từ -> ``[1.0]`` (không chia cho 0).
+    - Tất cả phần tử bằng nhau -> gán ``[1.0] ... [1.0]`` (không chia cho 0);
+      nhỏ rất quan trọng vì trường hợp này xảy ra khi nhánh chỉ trả về một
+      kết quả duy nhất.
     """
     values = [float(item) for item in scores]
     if not values:
@@ -129,22 +129,22 @@ def minmax_normalize(scores: Sequence[float]) -> list[float]:
 
 
 def rrf_score(ranks: Iterable[int], k: int = DEFAULT_RRF_K) -> float:
-    """Diem Reciprocal Rank Fusion: ``sum 1/(k + rank)``.
+    """Điểm Reciprocal Rank Fusion: ``sum 1/(k + rank)``.
 
-    ``k`` phai > 0. ``rank`` bat buoc >= 1.
+    ``k`` phải > 0. ``rank`` bắt buộc >= 1.
     """
     if k < 1:
-        raise FuseError(f"He so RRF phai lon hon 0, nhan {k}.")
+        raise FuseError(f"hệ số RRF phải lớn hơn 0, nhận {k}.")
     total = 0.0
     for rank in ranks:
         if rank < 1:
-            raise FuseError(f"Rank RRF phai lon hon 0, nhan {rank}.")
+            raise FuseError(f"Rank RRF phải lớn hơn 0, nhận {rank}.")
         total += 1.0 / (k + rank)
     return total
 
 
 # ---------------------------------------------------------------------------
-# Trong so nhanh theo QType
+# Trọng số nhánh theo QType
 # ---------------------------------------------------------------------------
 
 
@@ -153,11 +153,11 @@ def branch_weights(
     weights: Mapping[str, Sequence[float]] | None = None,
     default: Sequence[float] = DEFAULT_BRANCH_WEIGHTS,
 ) -> tuple[float, float]:
-    """Tra ve trong so (nhanh anh, nhanh van ban) theo QType.
+    """Trả về trọng số (nhánh ảnh, nhánh văn bản) theo QType.
 
-    - ``weights``: bang config ``retrieval.branch_weights``; khoa ``default_meta``
-      la trong so dung chung cho cac QType khong duoc liet ke.
-    - QType khong co trong bang -> ``default``.
+    - ``weights``: bằng config ``retrieval.branch_weights``; khoá ``default_meta``
+      là trọng số dùng chung cho các QType không được liệt kê.
+    - QType không có trong bảng -> ``default``.
     """
     fallback = _coerce_weights(default, "default")
     if not weights:
@@ -172,23 +172,23 @@ def branch_weights(
 
 
 def _coerce_weights(value: Sequence[float], label: str) -> tuple[float, float]:
-    """Ep mot gia tri trong so thanh cap (float, float) hop le."""
+    """Ép một giá trị trọng số thành cấp (float, float) hợp lệ."""
     try:
         items = [float(item) for item in value]
     except (TypeError, ValueError) as exc:
-        raise FuseError(f"Trong so nhanh '{label}' khong phai la danh sach so.") from exc
+        raise FuseError(f"Trọng số nhánh '{label}' không phải là danh sách số.") from exc
     if len(items) != 2:
         raise FuseError(
-            f"Trong so nhanh '{label}' phai co dung 2 gia tri, nhan {len(items)}."
+            f"Trọng số nhánh '{label}' phải có đúng 2 giá trị, nhận {len(items)}."
         )
     total = items[0] + items[1]
     if total <= 0:
-        raise FuseError(f"Trong so nhanh '{label}' phai co tong lon hon 0.")
+        raise FuseError(f"Trọng số nhánh '{label}' phải có tổng lớn hơn 0.")
     return items[0] / total, items[1] / total
 
 
 def weights_from_config(cfg: Config | None) -> dict[str, Sequence[float]]:
-    """Doc bang trong so nhanh tu config ``retrieval.branch_weights``."""
+    """Đọc bảng trọng số nhánh từ config ``retrieval.branch_weights``."""
     if cfg is None:
         return {}
     raw = cfg.get("retrieval.branch_weights", None)
@@ -206,7 +206,7 @@ def weights_from_config(cfg: Config | None) -> dict[str, Sequence[float]]:
 
 
 # ---------------------------------------------------------------------------
-# Lan truyen bio
+# Lan truyền bio
 # ---------------------------------------------------------------------------
 
 
@@ -216,25 +216,25 @@ def propagate_bio(
     artist_of_artwork: Mapping[str, str],
     factor: float = 0.8,
 ) -> list[BranchHit]:
-    """Lan diem chunk ``artist_bio`` sang cac tac pham cua cung hoa si.
+    """Lan điểm chunk ``artist_bio`` sang các tác phẩm của cùng họa sĩ.
 
-    Chunk ``artist_bio`` khong gan artwork (chi gan artist), nen diem cua no
-    duoc "lan" sang moi tac pham cua hoa si do voi he so ``factor``
-    (``bio_propagation`` mac dinh 0.8 theo 5.3).
+    Chunk ``artist_bio`` không gán artwork (chỉ gán artist), nên điểm của nó
+    được "lan" sang mỗi tác phẩm của họa sĩ nhờ hệ số ``factor``
+    (``bio_propagation`` mặc định 0.8 theo 5.3).
 
-    - ``bio_scores``: ``artist_id -> diem chunk bio tot nhat`` cua hoa si.
-    - ``artist_of_artwork``: ``artwork_id -> artist_id`` (tu KB).
-    - Diem moi = max(diem cua tac pham, diem_bio * factor).
-    - Chi cac tac pham **da co** trong nhanh van ban moi duoc xet; day khong
-      phai la nguon ung vien moi, ma chi la diem nang cao them.
-    - ``factor`` phai trong khoang [0, 1].
+    - ``bio_scores``: ``artist_id -> điểm chunk bio tốt nhất`` của họa sĩ.
+    - ``artist_of_artwork``: ``artwork_id -> artist_id`` (từ KB).
+    - Điểm mới = max(điểm của tác phẩm, điểm_bio * factor).
+    - Chỉ các tác phẩm **đã có** trong nhánh văn bản mới được xét; đây không
+      phải là nguồn ứng viên mới, mà chỉ là điểm nâng cao thêm.
+    - ``factor`` phải trong khoảng [0, 1].
     """
     if not 0.0 <= factor <= 1.0:
-        raise FuseError(f"He so lan truyen bio phai trong [0, 1], nhan {factor}.")
+        raise FuseError(f"Hệ số lan truyền bio phải trong [0, 1], nhận {factor}.")
     if not bio_scores or not artist_of_artwork:
         return list(text_hits)
 
-    # artist_id -> diem bio lon nhat
+    # artist_id -> điểm bio lớn nhất
     best_bio: dict[str, float] = {}
     for artist_id, score in bio_scores.items():
         key = str(artist_id)
@@ -242,7 +242,7 @@ def propagate_bio(
         if value > best_bio.get(key, float("-inf")):
             best_bio[key] = value
 
-    # artwork_id -> diem bio * factor
+    # artwork_id -> điểm bio * factor
     boosted: dict[str, float] = {}
     for artwork_id, artist_id in artist_of_artwork.items():
         bio = best_bio.get(str(artist_id))
@@ -285,21 +285,21 @@ def fuse(
     title_artwork_id: str | None = None,
     rrf_k: int = DEFAULT_RRF_K,
 ) -> list[FusedCandidate]:
-    """Hop nhat hai nhanh thanh danh sach ung vien cap tac pham (5.3).
+    """Hợp nhất hai nhánh thành danh sách ứng viên cấp tác phẩm (5.3).
 
-    - ``method='minmax'`` (mac dinh): chuan hoa min-max **rieng trong tung
-      nhanh** (tac pham khong co mat o nhanh nao thi nhan 0), roi
+    - ``method='minmax'`` (mặc định): chuẩn hóa min-max **riêng trong từng
+      nhánh** (tác phẩm không có mặt ở nhánh nào thì nhận 0), rồi
       ``s_fused = w_clip * n_clip + w_text * n_text + title_boost``.
-    - ``method='rrf'`` (ablation): ``s_fused = sum 1/(k + rank)`` cua cac nhanh
-      ma tac pham xuat hien, chua chia lai cho trong so.
-    - Diem raw cua tung nhanh luon duoc giu lai (``s_clip_raw``/``s_text_raw``)
-      de gate abstention dung diem raw (5.3).
-    - Ket qua tra ve theo ``s_fused`` giam dan (tie: ``artwork_id`` tang dan
-      de ket qua co dinh).
+    - ``method='rrf'`` (ablation): ``s_fused = sum 1/(k + rank)`` của các nhánh
+      mà tác phẩm xuất hiện, chưa chia lại cho trọng số.
+    - điểm raw của từng nhánh luôn được giữ lại (``s_clip_raw``/``s_text_raw``)
+      để gate abstention dùng điểm raw (5.3).
+    - Kết quả trả về theo ``s_fused`` giảm dần (tie: ``artwork_id`` tăng dần
+      để kết quả có định).
     """
     mode = str(method or "minmax").strip().lower()
     if mode not in ("minmax", "rrf"):
-        raise FuseError(f"Phep hop nhat khong hop le: {method!r}.")
+        raise FuseError(f"Phép hợp nhất không hợp lệ: {method!r}.")
 
     w_clip, w_text = branch_weights(qtype, weights)
 
@@ -354,7 +354,7 @@ def fuse(
 
 
 def _ordered_map(hits: Sequence[BranchHit]) -> dict[str, BranchHit]:
-    """Chuyen danh sach hit thanh map theo artwork_id, gan rank neu chua co."""
+    """Chuyển danh sách hit thành map theo artwork_id, gán rank nếu chưa có."""
     out: dict[str, BranchHit] = {}
     for index, hit in enumerate(hits, start=1):
         key = str(hit.artwork_id)
@@ -368,7 +368,7 @@ def _ordered_map(hits: Sequence[BranchHit]) -> dict[str, BranchHit]:
                 chunk_id=hit.chunk_id,
             )
         else:
-            # Trung artwork_id: giu diem tot nhat va rank nho nhat.
+            # Trung artwork_id: giữ điểm tốt nhất và rank nhỏ nhất.
             if float(hit.score) > existing.score:
                 out[key] = BranchHit(
                     artwork_id=key,
@@ -380,7 +380,7 @@ def _ordered_map(hits: Sequence[BranchHit]) -> dict[str, BranchHit]:
 
 
 def _normalize_map(mapping: Mapping[str, BranchHit], label: str) -> dict[str, float]:
-    """Chuan hoa min-max cac diem trong mot nhanh."""
+    """chuẩn hóa min-max các điểm trong một nhánh."""
     if not mapping:
         return {}
     keys = list(mapping)
@@ -390,7 +390,7 @@ def _normalize_map(mapping: Mapping[str, BranchHit], label: str) -> dict[str, fl
 
 
 # ---------------------------------------------------------------------------
-# API dua tren config
+# API đưa trên config
 # ---------------------------------------------------------------------------
 
 
@@ -401,10 +401,10 @@ def fuse_from_config(
     qtype: str = "",
     title_artwork_id: str | None = None,
 ) -> list[FusedCandidate]:
-    """Hop nhat theo tham so lay tu config (``retrieval.*``).
+    """hợp nhất theo tham số lấy từ config (``retrieval.*``).
 
     Doc: ``retrieval.fuse`` (minmax|rrf), ``retrieval.branch_weights``,
-    ``retrieval.title_boost`` va ``query.enable_title_boost``.
+    ``retrieval.title_boost`` và ``query.enable_title_boost``.
     """
     if cfg is None:
         from artrag.config import load_config  # noqa: PLC0415
@@ -438,60 +438,60 @@ def build_arg_parser() -> argparse.ArgumentParser:
     """Bộ tham số cho `python -m artrag.pipeline.fuse`."""
     parser = argparse.ArgumentParser(
         prog="python -m artrag.pipeline.fuse",
-        description="Hop nhat diem hai nhanh truy xuat (minmax / RRF).",
+        description="hợp nhất điểm hai nhánh truy xuất (minmax / RRF).",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    fuse_parser = sub.add_parser("fuse", help="hop nhat hai danh sach nhanh")
+    fuse_parser = sub.add_parser("fuse", help="hợp nhất hai danh sách nhánh")
     fuse_parser.add_argument(
         "--clip",
         nargs="*",
         default=[],
         metavar="ARTWORK_ID:SCORE",
-        help="ket qua nhanh CLIP, vd cma-1:0.31 cma-2:0.27",
+        help="kết quả nhánh CLIP, vd cma-1:0.31 cma-2:0.27",
     )
     fuse_parser.add_argument(
         "--text",
         nargs="*",
         default=[],
         metavar="ARTWORK_ID:SCORE",
-        help="ket qua nhanh van ban (BGE-M3), vd cma-3:0.72",
+        help="kết quả nhánh văn bản (BGE-M3), vd cma-3:0.72",
     )
-    fuse_parser.add_argument("--qtype", default="", help="loai cau hoi (xem QType)")
+    fuse_parser.add_argument("--qtype", default="", help="loại câu hỏi (xem QType)")
     fuse_parser.add_argument(
         "--method",
         default=None,
-        help="minmax (mac dinh) | rrf; ghi de config retrieval.fuse",
+        help="minmax (mặc định) | rrf; ghi đè config retrieval.fuse",
     )
     fuse_parser.add_argument(
-        "--profile", default=None, help="profile config (mac dinh: local)"
+        "--profile", default=None, help="profile config (mặc định: local)"
     )
     fuse_parser.add_argument(
         "--set",
         dest="overrides",
         action="append",
         default=[],
-        help="ghi de config, vd --set retrieval.fuse=rrf",
+        help="ghi đè config, vd. --set retrieval.fuse=rrf",
     )
-    fuse_parser.add_argument("--top", type=int, default=20, help="so ket qua in ra")
+    fuse_parser.add_argument("--top", type=int, default=20, help="số kết quả in ra")
 
     return parser
 
 
 def _parse_hits(values: Sequence[str]) -> list[BranchHit]:
-    """Parse danh sach `artwork_id:score` thanh BranchHit."""
+    """Parse danh sách `artwork_id:score` thành BranchHit."""
     hits: list[BranchHit] = []
     for index, raw in enumerate(values, start=1):
         item = str(raw).strip()
         if not item:
             continue
         if ":" not in item:
-            raise FuseError(f"Khong parse duoc ket qua '{item}' (can 'artwork_id:score').")
+            raise FuseError(f"Không parse được kết quả '{item}' (can 'artwork_id:score').")
         artwork_id, _, score_text = item.partition(":")
         try:
             score = float(score_text)
         except ValueError as exc:
-            raise FuseError(f"Diem khong hop le trong '{item}'.") from exc
+            raise FuseError(f"Điểm không hợp lệ trong '{item}'.") from exc
         hits.append(
             BranchHit(
                 artwork_id=artwork_id.strip(),
