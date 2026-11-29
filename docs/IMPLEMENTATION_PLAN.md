@@ -222,9 +222,11 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 - **Verify**: `uv run pytest tests/test_query.py -q`, gồm ≥20 câu VI/EN và QType mong đợi; phát hiện ngôn ngữ; strip cụm nghi vấn; trích tiêu đề trong ngoặc kép. Dùng dịch giả nên không cần model.
 - **Kết quả verify (2026-11-29)**: `tests/test_query.py` **93 passed**; toàn suite **541 passed**. Mutation testing 18 mutant → **18/18 KILLED** (harness: `.agent_tmp/mutate.py`, kiểm tra thêm tính duy nhất của pattern để loại trừ false kill). Audit khớp §5.2 đủ 5 bước; bất biến T2.5 (`split/join`, `protect/restore`) còn nguyên.
 
-### [ ] T4.2 Fuse (hàm thuần) (§5.3)
+### [x] T4.2 Fuse (hàm thuần) (§5.3)
 - **Files**: `src/artrag/pipeline/fuse.py`, `tests/test_fuse.py`.
 - **Verify**: `uv run pytest tests/test_fuse.py -q` (minmax với 1 phần tử hoặc tất cả bằng nhau, tác phẩm vắng mặt ở một nhánh, RRF, trọng số theo QType, lan truyền bio, giữ điểm raw).
+- **Kết quả verify (2026-11-29)**: `tests/test_fuse.py` **46 passed**; toàn suite **587 passed** (541 + 46). API gồm `minmax_normalize`, `rrf_score`, `branch_weights`, `weights_from_config`, `propagate_bio`, `fuse`, `fuse_from_config` + CLI `python -m artrag.pipeline.fuse fuse --clip ... --text ... --qtype ...`.
+- **Đối chiếu §5.3**: minmax chuẩn hóa **riêng trong từng nhánh** (tác phẩm vắng mặt ở nhánh nào → 0 ở nhánh đó); danh sách 1 phần tử hoặc tất cả bằng nhau → 1.0 (không chia cho 0); RRF `Σ 1/(k+rank)` với `k=60`; trọng số theo QType đọc từ `retrieval.branch_weights` (`VISUAL/CONTENT 0.6/0.4`, `IDENTIFY 0.8/0.2`, `GENERAL 0.5/0.5`, còn lại `default_meta 0.2/0.8`); `bio_propagation=0.8` lan điểm chunk `artist_bio` (854 chunk, không gắn artwork) sang tác phẩm cùng họa sĩ bằng `max(diểm_cũ, điểm_bio×0.8)` — **không** tạo ứng viên mới; điểm **raw** luôn được giữ (`s_clip_raw`/`s_text_raw`) cho gate abstention §5.5.
 
 ### [ ] T4.3 Retriever lai (§5.3)
 - **Files**: `src/artrag/pipeline/retrieve.py`.
