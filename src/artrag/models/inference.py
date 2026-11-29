@@ -147,6 +147,36 @@ def itm_score(handle: ModelHandle, image: Any, text: str) -> float:
     return float(probs[0, 1])
 
 
+def itm_scores(handle: ModelHandle, images: list[Any], text: str) -> list[float]:
+    """Điểm ITM cho nhiều ảnh với **cùng một** văn bản (batch).
+
+    §5.4 yêu cầu chạy theo batch 8. Ở đây mọi ảnh dùng chung `text` (cùng
+    `clip_text`) nên chỉ cần nhân bản văn bản theo số ảnh.
+
+    - Trả về danh sách điểm cùng thứ tự với `images`.
+    - Nếu `images` rỗng -> trả `[]`.
+    """
+    _require(handle, "itm_score", "blip_itm")
+    import torch  # noqa: PLC0415
+
+    if not images:
+        return []
+
+    with torch.no_grad():
+        inputs = handle.processor(
+            images=list(images),
+            text=[str(text)] * len(images),
+            return_tensors="pt",
+            truncation=True,
+        ).to(handle.device)
+        outputs = handle.model(**inputs, use_itm_head=True)
+        scores = outputs.itm_score
+        if scores.dim() == 1:
+            scores = scores.unsqueeze(0)
+        probs = torch.softmax(scores.float(), dim=-1)
+    return [float(value) for value in probs[:, 1]]
+
+
 def caption(handle: ModelHandle, image: Any, **gen: Any) -> str:
     """Sinh caption cho ảnh bằng BLIP."""
     _require(handle, "caption", "blip_cap")

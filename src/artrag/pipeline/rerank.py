@@ -274,7 +274,7 @@ def rerank_items(
     started = time.perf_counter()
     try:
         from artrag.models import loaders  # noqa: PLC0415,F401 - đăng ký loader
-        from artrag.models.inference import itm_score  # noqa: PLC0415
+        from artrag.models.inference import itm_scores  # noqa: PLC0415
         from artrag.registry import create_registry  # noqa: PLC0415
 
         registry = create_registry(cfg)
@@ -283,8 +283,12 @@ def rerank_items(
 
         from PIL import Image  # noqa: PLC0415
 
+        batch_size = max(1, int(cfg.get("rerank.batch_size", 8) or 8))
+
+        # Gom ứng viên có ảnh thành batch (§5.4: "Chạy theo batch 8").
         itm_values: list[float] = []
         missing_images: list[str] = []
+        pending: list[tuple[int, Any]] = []
         for artwork_id in artwork_ids:
             image_path = _image_path_for(cfg, artwork_id)
             if image_path is None:
@@ -292,7 +296,14 @@ def rerank_items(
                 itm_values.append(0.0)
                 continue
             with Image.open(image_path) as image:
-                itm_values.append(float(itm_score(handle, image.convert("RGB"), clip_text)))
+                pending.append((len(itm_values), image.convert("RGB")))
+                itm_values.append(0.0)
+
+        for start in range(0, len(pending), batch_size):
+            chunk = pending[start : start + batch_size]
+            scores = itm_scores(handle, [image for _, image in chunk], clip_text)
+            for (position, _), score in zip(chunk, scores):
+                itm_values[position] = float(score)
     except Exception as exc:  # noqa: BLE001 - degrade theo §5.4, không sập pipeline
         degraded = [
             RerankedItem(
@@ -380,12 +391,14 @@ def main(argv: list[str] | None = None) -> int:
     """Điểm vào của `python -m artrag.pipeline.rerank`."""
     args = build_arg_parser().parse_args(argv)
     cfg = load_config(profile=args.profile, overrides=args.overrides)
-    _force_utf8_stdout()
 
     from artrag.pipeline.retrieve import (  # noqa: PLC0415
         _build_cli_translator,
+        _force_utf8_stdout,
         retrieve,
     )
+
+    _force_utf8_stdout()
 
     result = retrieve(
         cfg,

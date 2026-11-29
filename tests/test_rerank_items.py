@@ -130,7 +130,7 @@ def test_rerank_items_degrades_when_itm_score_fails(tmp_path: Path) -> None:
 
     with patch("artrag.registry.create_registry", return_value=_fake_registry()):
         with patch(
-            "artrag.models.inference.itm_score",
+            "artrag.models.inference.itm_scores",
             side_effect=RuntimeError("CUDA out of memory"),
         ):
             with _image_paths(tmp_path):
@@ -160,14 +160,14 @@ def test_rerank_items_uses_configured_weights(tmp_path: Path) -> None:
     itm_values = [0.0, 1.0]
     calls = {"n": 0}
 
-    def fake_itm(handle, image, text) -> float:
-        """Trả về điểm ITM theo thứ tự gọi."""
-        value = itm_values[calls["n"]]
-        calls["n"] += 1
-        return value
+    def fake_itm(handle, images, text) -> list[float]:
+        """Trả về điểm ITM cho cả batch, theo thứ tự ứng viên."""
+        batch = itm_values[calls["n"] : calls["n"] + len(images)]
+        calls["n"] += len(images)
+        return list(batch)
 
     with patch("artrag.registry.create_registry", return_value=_fake_registry()):
-        with patch("artrag.models.inference.itm_score", side_effect=fake_itm):
+        with patch("artrag.models.inference.itm_scores", side_effect=fake_itm):
             with _image_paths(tmp_path):
                 result = rerank_items(
                     cfg,
@@ -196,14 +196,14 @@ def test_rerank_items_clip_only_weight_ignores_itm(tmp_path: Path) -> None:
     itm_values = [0.0, 1.0]
     calls = {"n": 0}
 
-    def fake_itm(handle, image, text) -> float:
-        """Trả về điểm ITM theo thứ tự gọi."""
-        value = itm_values[calls["n"]]
-        calls["n"] += 1
-        return value
+    def fake_itm(handle, images, text) -> list[float]:
+        """Trả về điểm ITM cho cả batch, theo thứ tự ứng viên."""
+        batch = itm_values[calls["n"] : calls["n"] + len(images)]
+        calls["n"] += len(images)
+        return list(batch)
 
     with patch("artrag.registry.create_registry", return_value=_fake_registry()):
-        with patch("artrag.models.inference.itm_score", side_effect=fake_itm):
+        with patch("artrag.models.inference.itm_scores", side_effect=fake_itm):
             with _image_paths(tmp_path):
                 result = rerank_items(
                     cfg,
