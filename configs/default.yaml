@@ -74,9 +74,21 @@ models:
   evict_to: cpu
 
 query:
+  # Bộ dịch VI -> EN cho nhánh CLIP / BLIP-ITM: `vinai` (model seq2seq, mặc định)
+  # | `llm` (dùng backend LLM đã cấu hình) | `none` (không dịch).
   translator: vinai
   clip_template: T1
   title_boost: 0.15
+  # --- T4.1 (query understanding, SYSTEM_DESIGN 5.2) ---
+  # Rule phân loại QType nằm ở configs/qtype_rules.yaml (không hardcode trong code).
+  # Ngưỡng so sánh tiêu đề trích trong ngoặc kép với `title` trong KB (rapidfuzz).
+  title_threshold: 90
+  # Bật/tắt mức tăng điều chỉnh `title_boost` khi trích được tiêu đề.
+  enable_title_boost: true
+  # Chỉ dẫn cho LLMTranslator (khi `query.translator: llm`).
+  translator_instruction: >-
+    Translate the following Vietnamese question into English.
+    Reply with the translation only, without any explanation.
 
 retrieval:
   n_clip: 50

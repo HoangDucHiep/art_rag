@@ -322,6 +322,15 @@ class RAGResponse:
 4. **Tạo `clip_text`**: bỏ cụm nghi vấn trong bản dịch tiếng Anh (`who painted|what year|where is …`), sau đó áp dụng prompt template:
    `T0="{q}"`, `T1="a painting of {q}"`, `T2="a museum artwork depicting {q}"` (đây là ablation template của Project 1).
 5. **Trích tiêu đề**: nếu câu hỏi chứa chuỗi trong ngoặc kép hoặc tên in nghiêng, dùng rapidfuzz so với `title` trong KB (≥90) và cộng thêm `title_boost` cho tác phẩm khớp. Tùy chọn, mặc định bật.
+   - Ngoặc kép: `"..."`, `"..."`, `'...'`; ngoặc đơn chỉ được nhận khi dấu nháy **không** đứng sát chữ cái (trái/phải) — nếu không thì dấu nháy rút gọn tiếng Anh ("don't", "it's") bị nhận nhầm thành tiêu đề.
+   - Tên in nghiêng: `*tên*` hoặc `_tên_`; `**tên**` (in đậm) **không** tính.
+   - Ngoặc kép được ưu tiên hơn tên in nghiêng (tín hiệu mạnh hơn).
+
+> **Ghi chú T4.1 (2026-11-28)**: §5.2 bước 2 nói profile `api` *có thể* dùng LLM backend để dịch (`query.translator: vinai|llm`) nhưng chưa có mã dùng khoá này. Đã bổ sung factory `build_translator(cfg)` trong `pipeline/query.py`:
+> - `vinai` (mặc định) → `Translator` của T2.5 (model `seq2seq`, nạp lazy, cache đĩa);
+> - `llm` → `LLMTranslator` (bọc backend LLM đã cấu hình; bảo vệ citation theo cơ chế chia đoạn và bảo vệ danh tính như `Translator`; cache đĩa cùng thư mục `cache/translate`);
+> - `none` → không dịch (CLI không nạp model).
+> Giá trị không hợp lệ → `ConfigError` kèm danh sách giá trị hợp lệ.
 
 ### 5.3 Truy xuất lai (`pipeline/retrieve.py`)
 - **Nhánh A, CLIP text→image**: encode `clip_text` → FAISS ảnh → top `n_clip=50` tác phẩm, điểm `s_clip` (cosine).

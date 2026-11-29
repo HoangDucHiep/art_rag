@@ -217,9 +217,10 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 
 ## M4. Truy xuất và rerank (tuần 2)
 
-### [ ] T4.1 Query understanding (§5.2)
+### [x] T4.1 Query understanding (§5.2)
 - **Files**: `src/artrag/pipeline/query.py`, `configs/qtype_rules.yaml`, `tests/test_query.py`.
 - **Verify**: `uv run pytest tests/test_query.py -q`, gồm ≥20 câu VI/EN và QType mong đợi; phát hiện ngôn ngữ; strip cụm nghi vấn; trích tiêu đề trong ngoặc kép. Dùng dịch giả nên không cần model.
+- **Kết quả verify (2026-11-29)**: `tests/test_query.py` **93 passed**; toàn suite **541 passed**. Mutation testing 18 mutant → **18/18 KILLED** (harness: `.agent_tmp/mutate.py`, kiểm tra thêm tính duy nhất của pattern để loại trừ false kill). Audit khớp §5.2 đủ 5 bước; bất biến T2.5 (`split/join`, `protect/restore`) còn nguyên.
 
 ### [ ] T4.2 Fuse (hàm thuần) (§5.3)
 - **Files**: `src/artrag/pipeline/fuse.py`, `tests/test_fuse.py`.

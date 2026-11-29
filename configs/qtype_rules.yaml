@@ -1,0 +1,235 @@
+# Quy tắc phân loại QType (SYSTEM_DESIGN §5.2 bước 3).
+#
+# Rule nằm ở file riêng để dễ sửa mà không đụng code. Thứ tự trong
+# `qtype_order` là THỨ TỰ ƯU TIÊN: khớp trước thắng. Danh sách từ khoá
+# được so khớp theo ranh giới từ (word boundary) trên văn bản đã bỏ dấu,
+# nên viết không dấu cũng khớp với câu có dấu.
+#
+# Lưu ý khi sửa: tránh từ khoá quá chung (ví dụ "ve", "la") vì dễ bắt
+# nhầm câu hỏi của QType khác.
+
+qtype_order:
+  - ARTIST
+  - DATE
+  - LOCATION
+  - PROVENANCE
+  - MEDIUM
+  - CULTURE
+  - ARTIST_BIO
+  - VISUAL
+  - CONTENT
+  - RELATED
+
+qtype_rules:
+  ARTIST:
+    vi:
+      - ai vẽ
+      - ai la tac gia
+      - ai la hoa si
+      - tac gia
+      - hoa si nao
+      - ve boi ai
+      - do ai ve
+    en:
+      - who painted
+      - who is the artist
+      - who is the painter
+      - artist of
+      - painted by
+      - who made this painting
+  DATE:
+    vi:
+      - nam nao
+      - duoc ve nam
+      - nam ve
+      - the ky nao
+      - khi nao
+      - nam sinh
+      - nam mat
+      - trong nam bao nhieu
+    en:
+      - what year
+      - which year
+      - in what year
+      - when was
+      - year of creation
+      - when it was painted
+  LOCATION:
+    vi:
+      - o dau
+      - trung bay o
+      - dang trung bay
+      - phong nao
+      - phong trung bay
+      - vi tri trung bay
+      - gallery nao
+    en:
+      - where is
+      - where are
+      - on display
+      - currently displayed
+      - which room
+      - which gallery
+      - displayed in
+  PROVENANCE:
+    vi:
+      - so huu
+      - thuoc ve ai
+      - truoc khi
+      - mua lai
+      - ban duoc
+      - bo suu tap
+      - nguon goc
+      - lich su so huu
+      - chu nho
+    en:
+      - provenance
+      - who owned
+      - previously owned
+      - collection of
+      - before it
+      - acquired by
+      - purchased by
+  MEDIUM:
+    vi:
+      - chat lieu
+      - ky thuat
+      - ve bang
+      - son dau
+      - mau son
+      - phuong tien
+      - chat lieu gi
+    en:
+      - what medium
+      - which medium
+      - technique
+      - painted in
+      - oil on
+      - made of
+      - what material
+  CULTURE:
+    vi:
+      - nen van hoa
+      - truong phai
+      - phong cach
+      - thuoc nuoc nao
+      - nen hoa
+    en:
+      - culture
+      - school of
+      - which country
+      - movement
+      - artistic movement
+  ARTIST_BIO:
+    vi:
+      - tieu su
+      - cuoc doi
+      - nguoi nhu the nao
+      - sinh nam
+      - mat nam
+      - sinh tho
+      - hoa si la ai
+    en:
+      - biography
+      - who was the artist
+      - life of
+      - was born
+      - died in
+      - tell me about the artist
+  VISUAL:
+    vi:
+      - bao nhieu
+      - co nhung gi
+      - dang lam gi
+      - mau chu dao
+      - mau gi
+      - hinh gi
+      - co bao nhieu
+    en:
+      - how many
+      - what is depicted
+      - what is happening
+      - what color
+      - which color
+      - what objects
+      - what can be seen
+  CONTENT:
+    vi:
+      - y nghia
+      - noi ve
+      - noi dung
+      - chu de
+      - tuong trung
+      - the hien
+      - ve chuyen gi
+    en:
+      - what does it mean
+      - what is it about
+      - symbolism
+      - symbolize
+      - theme
+      - what does it depict
+  RELATED:
+    vi:
+      - tuong tu
+      - tranh nao khac
+      - nhung tranh khac
+      - cung tac gia
+      - cung hoa si
+      - cung chu de
+      - tranh khac
+    en:
+      - similar
+      - other paintings
+      - same artist
+      - other works
+      - related paintings
+
+# Cụm nghi vấn cần bỏ khỏi bản dịch tiếng Anh trước khi áp template CLIP
+# (SYSTEM_DESIGN §5.2 bước 4). Biểu thức chính quy (regex), không phân biệt
+# hoa thường.
+strip_patterns:
+  - "who painted"
+  - "who is the artist"
+  - "who is the painter"
+  - "who made"
+  - "what year"
+  - "in what year"
+  - "which year"
+  - "when was"
+  - "when is"
+  - "where is"
+  - "where are"
+  - "which room"
+  - "which gallery"
+  - "where"
+  - "what medium"
+  - "what medium is"
+  - "which medium"
+  - "what material"
+  - "what material is"
+  - "what technique"
+  - "what technique is"
+  - "what color"
+  - "what color is"
+  - "which color"
+  - "how many"
+  - "what is depicted"
+  - "what is the subject"
+  - "what is happening"
+  - "what color"
+  - "which color"
+  - "what objects"
+  - "what does it mean"
+  - "what is it about"
+  - "what does it depict"
+  - "what does it show"
+  - "tell me about"
+  - "can you tell me about"
+  - "do you know about"
+  - "what is the title"
+  - "what is the name"
+  - "who was the artist"
+  - "where does it come from"
+  - "on display"
+  - "currently displayed"
