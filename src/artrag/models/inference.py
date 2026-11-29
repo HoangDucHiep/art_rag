@@ -77,6 +77,50 @@ def embed_text(handle: ModelHandle, text: str) -> Any:
         return _as_numpy(vector)[0]
 
 
+def embed_texts(handle: ModelHandle, texts: list[str]) -> Any:
+    """Vector văn bản cho **nhiều** chuỗi cùng lúc (ma trận numpy float32).
+
+    Dùng khi dựng index hàng loạt: encode từng chuỗi một rất chậm (BGE-M3 mất
+    ~3 s/chunk trên CPU), còn gọi theo batch giảm thời gian xuống còn vài
+    giây cho hàng nghìn chuỗi.
+
+    - CLIP: dùng chung template với `embed_text` để kết quả nhất quán.
+    - sbert: `SentenceTransformer.encode` với `batch_size` mặc định của model.
+    """
+    _require(handle, "embed_texts", "clip", "sbert")
+    import torch  # noqa: PLC0415
+
+    items = [str(item) for item in texts]
+    if not items:
+        import numpy as np  # noqa: PLC0415
+
+        return np.zeros((0, 0), dtype=np.float32)
+
+    with torch.no_grad():
+        if handle.task == "clip":
+            inputs = handle.processor(
+                text=items, return_tensors="pt", padding=True, truncation=True
+            ).to(handle.device)
+            features = handle.model.get_text_features(**inputs)
+            return _l2_normalize_rows(_as_numpy(features))
+
+        # sbert: SentenceTransformer.encode đã trả về numpy float32.
+        matrix = handle.model.encode(
+            items, convert_to_numpy=True, normalize_embeddings=True
+        )
+        return _as_numpy(matrix)
+
+
+def _l2_normalize_rows(matrix: Any) -> Any:
+    """Chuẩn hoá L2 từng hàng của một ma trận numpy."""
+    import numpy as np  # noqa: PLC0415
+
+    array = np.asarray(matrix, dtype=np.float32)
+    norms = np.linalg.norm(array, axis=1, keepdims=True)
+    norms[norms == 0.0] = 1.0
+    return array / norms
+
+
 # ---------------------------------------------------------------------------
 # BLIP
 # ---------------------------------------------------------------------------

@@ -229,9 +229,17 @@ def test_build_and_search_index(tmp_path: Path):
     def fake_embed(handle, text):
         return np.array([0.5, 0.5, 0.5, 0.5], dtype=np.float32)
 
+    # Mock embed_texts (dùng khi dựng index) trả về ma trận unit cho mỗi chuỗi
+    def fake_embed_texts(handle, texts):
+        return np.tile(
+            np.array([0.5, 0.5, 0.5, 0.5], dtype=np.float32),
+            (len(texts), 1),
+        )
+
     with (
         patch("artrag.registry.create_registry", return_value=mock_registry),
         patch("artrag.models.inference.embed_text", side_effect=fake_embed),
+        patch("artrag.models.inference.embed_texts", side_effect=fake_embed_texts),
         patch("artrag.index.text_index.compute_kb_hash", return_value="test-kb-hash"),
     ):
         # Build index

@@ -131,8 +131,13 @@ def build_captions(
     cfg: Config,
     limit: int | None = None,
     force: bool = False,
+    checkpoint_every: int = 50,
 ) -> dict[str, Any]:
-    """Tạo caption cho ảnh chưa có caption của model/tham số hiện hành."""
+    """Tạo caption cho ảnh chưa có caption của model/tham số hiện hành.
+
+    `checkpoint_every` = số ảnh giữa hai lần ghi parquet trung gian; đặt 0 để
+    tắt checkpoint (chỉ ghi một lần ở cuối).
+    """
     if limit is not None and limit < 1:
         raise ArtragError("--limit phải lớn hơn 0.")
 
@@ -179,7 +184,7 @@ def build_captions(
         registry = create_registry(cfg)
         handle = registry.get(model_name)
         progress = tqdm(todo, desc="Sinh caption", unit="ảnh")
-        for row in progress:
+        for index, row in enumerate(progress):
             image_started = time.perf_counter()
             image_path = p.data_dir / str(row["image_path"])
             with Image.open(image_path) as image:
@@ -195,6 +200,14 @@ def build_captions(
                 }
             )
             progress.set_postfix(ms_per_image=f"{elapsed_ms:.0f}")
+            # Ghi checkpoint định kỳ để không mất kết quả khi tiến trình bị giết
+            # (job này chạy hàng giờ trên GPU 4GB).
+            if checkpoint_every and (index + 1) % checkpoint_every == 0:
+                _write_captions(
+                    target,
+                    _merge_records(target_records, matching_records)
+                    + generated,
+                )
 
     total_seconds = time.perf_counter() - total_started
     merged = _merge_records(target_records, matching_records)
@@ -320,6 +333,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     build_parser = sub.add_parser("build", help="sinh caption cho ảnh chưa có")
     build_parser.add_argument("--limit", type=positive_int, default=None, help="giới hạn số ảnh")
     build_parser.add_argument("--force", action="store_true", help="sinh lại caption đã có")
+    build_parser.add_argument(
+        "--checkpoint-every",
+        type=int,
+        default=50,
+        help="ghi checkpoint parquet sau mỗi N ảnh (0 = tắt)",
+    )
     add_common(build_parser)
 
     check_parser = sub.add_parser("check", help="thống kê cache caption")
@@ -331,7 +350,14 @@ def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
     cfg = load_config(profile=args.profile, overrides=args.overrides)
     if args.command == "build":
-        print_build(build_captions(cfg, limit=args.limit, force=args.force))
+        print_build(
+            build_captions(
+                cfg,
+                limit=args.limit,
+                force=args.force,
+                checkpoint_every=max(0, int(args.checkpoint_every)),
+            )
+        )
     else:
         print_check(check_captions(cfg))
     return 0

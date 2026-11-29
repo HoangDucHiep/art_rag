@@ -209,7 +209,7 @@ def build_index(
     - Batch size theo thiết bị: `index.batch_size` (GPU) / 16 (CPU).
     """
     from artrag.models import loaders  # noqa: PLC0415,F401 - đăng ký loader
-    from artrag.models.inference import embed_text
+    from artrag.models.inference import embed_texts
     from artrag.registry import create_registry
 
     p = paths(cfg)
@@ -261,13 +261,22 @@ def build_index(
 
     for offset in range(0, total, batch):
         batch_slice = rows[offset : offset + batch]
+        # Gom text cua ca batch roi encode mot lan (nhanh hon nhieu lan so voi
+        # encode tung chuoi: BGE-M3 ton ~3 s/chunk khi encode don le).
+        texts: list[str] = []
+        batch_ids: list[str] = []
         for record in batch_slice:
             text = str(record.get("text") or "").strip()
             if not text:
                 continue
-            vec = embed_text(handle, text)
-            vectors.append(np.asarray(vec, dtype=np.float32))
-            ids.append(str(record["chunk_id"]))
+            texts.append(text)
+            batch_ids.append(str(record["chunk_id"]))
+
+        if texts:
+            matrix = np.asarray(embed_texts(handle, texts), dtype=np.float32)
+            for row_index, chunk_id in enumerate(batch_ids):
+                vectors.append(matrix[row_index])
+                ids.append(chunk_id)
 
         processed = min(offset + batch, total)
         percent = (processed / total) * 100
