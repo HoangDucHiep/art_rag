@@ -234,9 +234,11 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 - **Kết quả verify (2026-11-29)**: `tests/test_retrieve.py` **21 passed**. API: `retrieve(cfg, query, ...) -> RetrievalResult`, `group_text_hits`, `artist_of_artwork`, `search_clip` (nhánh A/A'), `search_text` (nhánh B), CLI `python -m artrag.pipeline.retrieve "<câu hỏi>" --top N [--image PATH] [--json]`.
 - **Đối chiếu §5.3**: nhiều chunk cùng tác phẩm → `s_text(a) = max` điểm chunk (giữ `chunk_id` của chunk điểm cao nhất); chunk `artist_bio` (854 chunk, không gắn artwork) tách riêng theo artist rồi **lan truyền** `× bio_propagation=0.8` sang tác phẩm cùng họa sĩ bằng `max(diểm_cũ, điểm_bio×0.8)` — không tạo ứng viên mới; nhánh CLIP dùng `clip_text` (template T1) và **thay bằng** nhanh A' (CLIP image→image) khi có ảnh upload; nhánh B embed **câu hỏi gốc** bằng BGE-M3 (đa ngôn ngữ, không cần dịch); fuse theo `retrieval.*` + `query.title_boost`; điểm raw (`s_clip_raw`/`s_text_raw`) được giữ cho gate abstention §5.5. **Nhánh lỗi không làm sập pipeline**: lỗi một nhánh được ghi vào `latency["*_error"]` và nhánh còn lại vẫn trả kết quả.
 
-### [ ] T4.4 BLIP-ITM rerank (§5.4)
+### [x] T4.4 BLIP-ITM rerank (§5.4)
 - **Files**: `src/artrag/pipeline/rerank.py`, `tests/test_rerank_combine.py` (phần kết hợp điểm là hàm thuần).
 - **Verify**: pytest; CLI `retrieve … --rerank --w 0.5 0.5` in thêm cột s_itm và s_final, kèm latency rerank.
+- **Kết quả verify (2026-11-29)**: `tests/test_rerank_combine.py` **34 passed**. API: `should_rerank(qtype, mode)`, `combine_scores(s_fused, s_itm, w_clip, w_blip)` (hàm thuần), `rank_items(...)`, `rerank_items(cfg, items, clip_text, ...)` + CLI `python -m artrag.pipeline.rerank "<câu hỏi>" --top N --out M [--mode ...] [--w W_CLIP W_BLIP] [--json]`.
+- **Đối chiếu §5.4**: `s_itm = softmax(itm_logits)[1]` trên cặp (ảnh, `clip_text` tiếng Anh); `s_final = w_clip·minmax(s_fused) + w_blip·minmax(s_itm)` với **minmax chạy trong top-N**; trọng số được chuẩn hóa về tổng 1 nên `(1,1)` ≡ `(0.5,0.5)`, và `(1,0)` cho ablation CLIP-only; `rerank.mode` = `visual_only` (mặc định: chỉ rerank cho QType VISUAL/CONTENT/GENERAL, hoặc IDENTIFY **có câu hỏi**) / `always` / `never`; lỗi model hoặc hết VRAM → `skipped=True` + `reason` ghi lỗi, `s_final = s_fused` (không sập pipeline).
 
 ---
 
