@@ -246,9 +246,10 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 
 ## M5. Từ evidence đến câu trả lời (tuần 2)
 
-### [ ] T5.1 Evidence builder + VQA (§5.6)
+### [x] T5.1 Evidence builder + VQA (§5.6) (2026-11-30)
 - **Files**: `src/artrag/pipeline/evidence.py`, `configs/vqa_questions.yaml`.
 - **Verify**: `uv run python -m artrag.pipeline.evidence "Trong tranh hai anh em chèo thuyền có bao nhiêu người?"` → in evidence table (IMG-01..03, caption, VQA kèm conf, snippet). Chạy lại thì VQA lấy từ cache.
+- **Kết quả (2026-11-30)**: 685 test pass; verify độc lập bằng subagent PASS, mutation 6/6 bị giết; CLI thật IMG-01 = `cma-151904`, `cache_hits=9, model_calls=0`. `conf` lấy từ `output_scores` của BLIP-VQA (trung bình xác suất token).
 
 ### [ ] T5.2 Context builder (§5.7)
 - **Files**: `src/artrag/pipeline/context.py`, `tests/test_context.py`.

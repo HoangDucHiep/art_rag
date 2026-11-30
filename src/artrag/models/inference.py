@@ -216,6 +216,45 @@ def vqa(handle: ModelHandle, image: Any, question: str, **gen: Any) -> str:
     return handle.processor.decode(output[0], skip_special_tokens=True).strip()
 
 
+def vqa_conf(
+    handle: ModelHandle, image: Any, question: str, **gen: Any
+) -> tuple[str, float]:
+    """Trả lời BLIP-VQA kèm độ tin cậy trung bình của các token được sinh.
+
+    `conf` = trung bình xác suất của token được chọn ở **mỗi bước giải mã**
+    (SYSTEM_DESIGN §5.6). Khác với `vqa()`, hàm này bật
+    `output_scores=True, return_dict_in_generate=True` để lấy logits của từng
+    bước; không dùng `max` hay `min` vì token đầu của BLIP thường thấp hơn
+    (đo thực tế: 0,28–0,37 so với 0,85–0,90 ở token cuối).
+
+    Giữ nguyên `vqa()` để tương thích `models/smoke.py` và các test cũ.
+    """
+    _require(handle, "vqa", "blip_vqa")
+    import torch  # noqa: PLC0415
+
+    defaults: dict[str, Any] = {
+        "max_new_tokens": 20,
+        "output_scores": True,
+        "return_dict_in_generate": True,
+    }
+    defaults.update(gen)
+    with torch.no_grad():
+        inputs = handle.processor(
+            images=image, text=question, return_tensors="pt", truncation=True
+        ).to(handle.device)
+        output = handle.model.generate(
+            input_ids=inputs["input_ids"],
+            pixel_values=inputs["pixel_values"],
+            **defaults,
+        )
+    answer = handle.processor.decode(output.sequences[0], skip_special_tokens=True).strip()
+    scores = getattr(output, "scores", ()) or ()
+    if not scores:
+        return answer, 0.0
+    probabilities = [float(torch.softmax(step.float(), dim=-1).max()) for step in scores]
+    return answer, sum(probabilities) / len(probabilities)
+
+
 # ---------------------------------------------------------------------------
 # Seq2seq và NLI
 # ---------------------------------------------------------------------------

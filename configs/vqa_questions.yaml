@@ -1,0 +1,15 @@
+# Danh sách câu hỏi mẫu cho BLIP-VQA (tiếng Anh, vì BLIP-VQA chỉ hiểu tiếng Anh).
+# Code đọc trực tiếp từ file cấu hình này, không hardcode câu hỏi trong mã nguồn.
+
+groups:
+  objects: ["what is depicted?", "what is the main subject?", "what objects are shown?"]
+  actions: ["what is happening in this painting?", "what are the people doing?"]
+  attributes: ["what color is the main subject?", "what is the weather like?"]
+  counts: ["how many people are in the picture?", "how many animals are there?"]
+  spatial: ["where is the person standing?", "what is in the background?"]
+
+by_qtype:
+  VISUAL: ["what is depicted?", "what is the main subject?", "how many people are in the picture?"]
+  CONTENT: ["what is happening in this painting?", "what is the main subject?"]
+  GENERAL: ["what is happening in this painting?", "what is the main subject?"]
+  IDENTIFY: ["what is depicted?"]

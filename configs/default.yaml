@@ -117,6 +117,10 @@ evidence:
   max_snippets: 2
   vqa: true
   vqa_low_conf: 0.3
+  # --- T5.1 (evidence builder, SYSTEM_DESIGN §5.6) ---
+  vqa_model: blip_vqa
+  vqa_questions_path: configs/vqa_questions.yaml
+  vqa_max_questions: 3
 
 abstain:
   enabled: true
