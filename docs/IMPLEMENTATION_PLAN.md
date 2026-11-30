@@ -251,9 +251,10 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 - **Verify**: `uv run python -m artrag.pipeline.evidence "Trong tranh hai anh em chèo thuyền có bao nhiêu người?"` → in evidence table (IMG-01..03, caption, VQA kèm conf, snippet). Chạy lại thì VQA lấy từ cache.
 - **Kết quả (2026-11-30)**: 685 test pass; verify độc lập bằng subagent PASS, mutation 6/6 bị giết; CLI thật IMG-01 = `cma-151904`, `cache_hits=9, model_calls=0`. `conf` lấy từ `output_scores` của BLIP-VQA (trung bình xác suất token).
 
-### [ ] T5.2 Context builder (§5.7)
+### [x] T5.2 Context builder (§5.7) (2026-11-30)
 - **Files**: `src/artrag/pipeline/context.py`, `tests/test_context.py`.
 - **Verify**: pytest (không vượt ngân sách; thứ tự ưu tiên đúng; overview của mọi IMG luôn có mặt; cắt snippet).
+- **Kết quả (2026-11-30)**: 710 test pass; verify độc lập PASS, mutation 13/14 bị giết (1 mutant tương đương). Context thật từ evidence T5.1: budget 1500 → 841 tokens, `forced=False`; budget 300 → vượt ngân sách có chủ đích, overview cả 3 IMG vẫn có mặt. Bố cục grouped theo quyết định của user.
 
 ### [ ] T5.3 Prompts + generate (§5.8)
 - **Files**: `configs/prompts/{grounded_vi_v1,grounded_vi_v2_fewshot,grounded_vi_v3_structured,no_rag_vi,grounded_en_flan}.txt`, `src/artrag/pipeline/prompts.py`.
