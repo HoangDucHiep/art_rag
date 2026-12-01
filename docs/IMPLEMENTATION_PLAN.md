@@ -261,9 +261,10 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 - **Verify**: `uv run python -m artrag.pipeline.prompts --name grounded_vi_v1 --demo` in ra messages hoàn chỉnh với evidence giả.
 - **Kết quả (2026-11-30)**: 731 test pass; verify độc lập PASS, mutation **18/18 killed** (sau khi vá test gap CLI). `prompts.py` thuần — không gọi LLM; T5.5 sẽ gọi `LLMBackend.generate()`.
 
-### [ ] T5.4 Citations + abstention (§5.5, §5.9)
+### [x] T5.4 Citations + abstention (§5.5, §5.9) (2026-12-01)
 - **Files**: `src/artrag/pipeline/{citations.py,abstain.py}`, `tests/test_citations.py`, `tests/test_abstain.py`.
 - **Verify**: pytest. Bao phủ: các biến thể `[IMG-1]`, citation không hợp lệ bị xóa, nhận diện câu từ chối, `force_on_no_citation`, R1/R2/R3, ngoại lệ LOCATION, ảnh upload VISUAL.
+- **Kết quả (2026-12-01)**: 816 test pass (T5.4 thêm 85: `test_abstain.py` 44 + `test_citations.py` 41). Verify độc lập PASS, mutation **22/22 killed** (13 mutant `abstain.py` + 9 mutant `citations.py`), audit đọc §5.5/§5.9 không phát hiện sai lệch. Hai lỗi nhỏ do audit chỉ ra đã vá: `_is_blank` coi `NaN` là thiếu dữ liệu, thêm test cho CLI `abstain.py`. `abstain.py` còn `load_field_values()` đọc Parquet cho T5.5.
 
 ### [ ] T5.5 Orchestrator `RAGPipeline` + CLI (§5.1)
 - **Files**: `src/artrag/pipeline/rag.py`.
