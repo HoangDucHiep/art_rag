@@ -266,13 +266,28 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 - **Verify**: pytest. Bao phủ: các biến thể `[IMG-1]`, citation không hợp lệ bị xóa, nhận diện câu từ chối, `force_on_no_citation`, R1/R2/R3, ngoại lệ LOCATION, ảnh upload VISUAL.
 - **Kết quả (2026-12-01)**: 816 test pass (T5.4 thêm 85: `test_abstain.py` 44 + `test_citations.py` 41). Verify độc lập PASS, mutation **22/22 killed** (13 mutant `abstain.py` + 9 mutant `citations.py`), audit đọc §5.5/§5.9 không phát hiện sai lệch. Hai lỗi nhỏ do audit chỉ ra đã vá: `_is_blank` coi `NaN` là thiếu dữ liệu, thêm test cho CLI `abstain.py`. `abstain.py` còn `load_field_values()` đọc Parquet cho T5.5.
 
-### [ ] T5.5 Orchestrator `RAGPipeline` + CLI (§5.1)
-- **Files**: `src/artrag/pipeline/rag.py`.
+### [x] T5.5 Orchestrator `RAGPipeline` + CLI (§5.1) (2026-12-01)
+- **Files**: `src/artrag/pipeline/rag.py`, `tests/test_rag.py`.
 - **Verify** (với backend đang chạy được, ưu tiên hf_local, không thì groq):
   - `uv run python -m artrag.pipeline.rag "Ai đã vẽ bức tranh hai anh em chèo thuyền đua?"` → câu trả lời có `[IMG-01]` trỏ tới `cma-151904`, in trace tóm tắt;
   - `uv run python -m artrag.pipeline.rag "Bức Mona Lisa đang trưng bày ở phòng nào?"` → từ chối, `reason=LOW_SCORE` hoặc `LLM_DECLINED`;
   - `--json` in toàn bộ `RAGResponse`.
 - **Done khi**: cả hai câu cho kết quả đúng; tổng latency local được ghi vào ghi chú.
+- **Kết quả (2026-12-01)**: 863 test pass (T5.5 thêm 50 test trong `tests/test_rag.py`; baseline 813).
+  Verify độc lập PASS qua 3 vòng mutation testing: **20/20 mutant killed** (vòng 3), audit 12 invariant
+  theo §5.1/§5.5/§5.9/§6.5/§6.6 PASS. Verify end-to-end với `hf_local` (Qwen2.5-3B 4-bit):
+  1. "Ai đã vẽ bức tranh hai anh em chèo thuyền đua?" → trả lời có `[IMG-01]` → `cma-151904`
+     ("The Biglin Brothers Turning the Stake", Thomas Eakins, 1873); latency tổng **90.5 s**
+     (query_plan 4.0 s, retrieve 50.9 s, rerank 26.0 s, abstain_gate 0.08 s, evidence 9.4 s,
+     context 0.06 s, prompt 0.001 s, generate 0.022 s, citations 0.001 s) — lần chạy đầu có
+     generate 126.0 s do nạp model lần đầu.
+  2. "Bức Mona Lisa đang trưng bày ở phòng nào?" → **từ chối**, `abstain_reason=LLM_DECLINED`,
+     `citations=[]`; latency tổng **87.9 s** (retrieve 82.5 s, rerank 0 s do `rerank.mode` skip).
+  Bài học từ 3 vòng verify: (1) `Trace.step(required=False)` ghi `status="ok"` nếu exception bị bắt
+  bên trong `with` → phải để ngoại lệ thoát ra rồi xử lý sau; (2) `Config.raw` là **property**,
+  gọi `cfg.raw()` sẽ `TypeError`; (3) mọi tham số phải đọc từ config, không hardcode trong helper.
+  Cổng từ chối chạy **trước** bước evidence (khớp sơ đồ §3.1) để không tốn caption/VQA cho câu chắc
+  chắn bị từ chối. `mode` `no_rag`/`retrieval_only` báo lỗi rõ ràng và trả exit code 2 (T5.6).
 
 ### [ ] T5.6 Hai baseline: no-RAG và retrieval-only
 - **Files**: `src/artrag/pipeline/baselines.py`.

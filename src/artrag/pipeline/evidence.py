@@ -626,7 +626,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
     cfg = load_config(profile=args.profile, overrides=args.overrides)
     if args.top_k is not None:
-        cfg.raw().setdefault("evidence", {})["top_k"] = int(args.top_k)
+        cfg.raw.setdefault("evidence", {})["top_k"] = int(args.top_k)
 
     from artrag.pipeline.query import build_query_plan  # noqa: PLC0415
     from artrag.pipeline.query import build_translator  # noqa: PLC0415
