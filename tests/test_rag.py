@@ -23,9 +23,12 @@ from artrag.pipeline.rag import (
     DEFAULT_TOP_K,
     MAX_TOP_K,
     MIN_TOP_K,
+    MODE_NO_RAG,
     MODE_RAG,
+    MODE_RETRIEVAL_ONLY,
     PENDING_MODES,
     REASON_ERROR,
+    SUPPORTED_MODES,
     UPLOAD_LABEL,
     InvalidModeError,
     RAGPipeline,
@@ -1011,11 +1014,18 @@ def test_invalid_mode_raises_invalid_mode_error(
     tmp_path: Path,
     fake_components: dict[str, Any],
 ) -> None:
-    """Chế độ không phải `rag` phải ném `InvalidModeError` với thông điệp tiếng Việt."""
+    """Chế độ không hợp lệ phải ném `InvalidModeError` với thông điệp tiếng Việt."""
     pipeline = make_pipeline(tmp_path, fake_components)
     with pytest.raises(InvalidModeError) as exc_info:
-        pipeline.answer(RAGRequest(question="Ai vẽ?", mode=PENDING_MODES[0]))
-    assert "no_rag" in str(exc_info.value)
+        pipeline.answer(RAGRequest(question="Ai vẽ?", mode="abc"))
+    assert "abc" in str(exc_info.value)
+
+
+def test_no_pending_modes_after_t5_6() -> None:
+    """T5.6 đã hỗ trợ hết các baseline ⇒ không còn chế độ "chờ" nào."""
+    assert PENDING_MODES == ()
+    assert MODE_NO_RAG in SUPPORTED_MODES
+    assert MODE_RETRIEVAL_ONLY in SUPPORTED_MODES
 
 
 # ---------------------------------------------------------------------------
@@ -1203,46 +1213,80 @@ def test_build_arg_parser_defaults() -> None:
     assert args.json is False
 
 
-def test_cli_pending_mode_no_rag_returns_exit_2_without_running_pipeline(
+def test_cli_pending_mode_no_rag_is_supported_now(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """`main(['--mode', 'no_rag', ...])` trả mã thoát 2 và không khởi chạy `RAGPipeline`."""
+    """T5.6: `--mode no_rag` đã được hỗ trợ ⇒ CLI chạy thật, trả mã thoát 0."""
+    called = False
+
+    class RecordingPipeline:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            nonlocal called
+            called = True
+
+        def answer(self, request: Any) -> Any:
+            return RAGResponse(answer="Không biết.", trace=Trace())
+
+    monkeypatch.setattr("artrag.pipeline.rag.load_config", lambda **kwargs: make_test_config(tmp_path))
+    monkeypatch.setattr("artrag.pipeline.rag.RAGPipeline", RecordingPipeline)
+
+    exit_code = main(["--mode", "no_rag", "Ai vẽ bức tranh này?"])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert called is True
+    assert "Không biết." in captured.out
+
+
+def test_cli_pending_mode_retrieval_only_is_supported_now(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """T5.6: `--mode retrieval_only` đã được hỗ trợ ⇒ CLI chạy thật, trả mã thoát 0."""
+
+    class RecordingPipeline:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        def answer(self, request: Any) -> Any:
+            return RAGResponse(answer="Bến thuyền [IMG-01].", trace=Trace())
+
+    monkeypatch.setattr("artrag.pipeline.rag.load_config", lambda **kwargs: make_test_config(tmp_path))
+    monkeypatch.setattr("artrag.pipeline.rag.RAGPipeline", RecordingPipeline)
+
+    exit_code = main(["--mode", "retrieval_only", "Ai vẽ bức tranh này?"])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert "[IMG-01]" in captured.out
+
+
+def test_cli_invalid_mode_returns_exit_2_without_running_pipeline(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Mode không hợp lệ phải trả mã thoát 2 và không khởi chạy `RAGPipeline`."""
     called = False
 
     class ForbiddenPipeline:
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             nonlocal called
             called = True
-            raise AssertionError("Không được khởi tạo RAGPipeline khi mode là no_rag.")
+            raise AssertionError("Không được khởi tạo RAGPipeline khi mode sai.")
 
     monkeypatch.setattr("artrag.pipeline.rag.load_config", lambda **kwargs: make_test_config(tmp_path))
     monkeypatch.setattr("artrag.pipeline.rag.RAGPipeline", ForbiddenPipeline)
 
-    exit_code = main(["--mode", "no_rag", "Ai vẽ bức tranh này?"])
+    exit_code = main(["--mode", "abc", "Ai vẽ bức tranh này?"])
     captured = capsys.readouterr()
 
     assert exit_code == 2
     assert called is False
-    assert "no_rag" in captured.out
-
-
-def test_cli_pending_mode_retrieval_only_returns_exit_2(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """`main(['--mode', 'retrieval_only', ...])` cũng phải trả mã thoát 2."""
-
-    class ForbiddenPipeline:
-        def __init__(self, *args: Any, **kwargs: Any) -> None:
-            raise AssertionError("Không được khởi tạo RAGPipeline khi mode là retrieval_only.")
-
-    monkeypatch.setattr("artrag.pipeline.rag.load_config", lambda **kwargs: make_test_config(tmp_path))
-    monkeypatch.setattr("artrag.pipeline.rag.RAGPipeline", ForbiddenPipeline)
-
-    exit_code = main(["--mode", "retrieval_only", "Ai vẽ bức tranh này?"])
-    assert exit_code == 2
+    assert "abc" in captured.out
 
 
 def test_cli_empty_args_returns_exit_2(

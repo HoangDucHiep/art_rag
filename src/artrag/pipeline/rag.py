@@ -36,6 +36,18 @@ from typing import Any, Callable, Mapping, Sequence
 
 from artrag.config import Config, config_hash, deep_merge, load_config
 from artrag.pipeline.abstain import STANDARD_DECLINE_VI, check_abstain, load_field_values
+from artrag.pipeline.baselines import (
+    MODE_NO_RAG as MODE_NO_RAG_CONST,
+)
+from artrag.pipeline.baselines import (
+    MODE_RETRIEVAL_ONLY as MODE_RETRIEVAL_ONLY_CONST,
+)
+from artrag.pipeline.baselines import (
+    build_no_rag_prompt,
+    no_rag_prompt_name,
+    summarize_top1,
+    top1_label,
+)
 from artrag.pipeline.citations import check_citations
 from artrag.pipeline.context import build_context
 from artrag.pipeline.evidence import (
@@ -51,11 +63,20 @@ from artrag.pipeline.rerank import rerank_items
 from artrag.pipeline.retrieve import retrieve
 from artrag.trace import Trace
 
-#: Chế độ hỏi đáp duy nhất có trong T5.5.
+#: Chế độ hỏi đáp đầy đủ: retrieval + evidence + LLM có dẫn chứng.
 MODE_RAG = "rag"
 
-#: Các chế độ baseline sẽ có ở T5.6; T5.5 báo lỗi rõ ràng thay vì chạy sai.
-PENDING_MODES: tuple[str, ...] = ("no_rag", "retrieval_only")
+#: Chế độ baseline: chỉ LLM, không retrieval/evidence/citation (T5.6, §8.3 T2).
+MODE_NO_RAG = MODE_NO_RAG_CONST
+
+#: Chế độ baseline: có retrieval + bằng chứng, không có LLM (T5.6, §8.3 T2).
+MODE_RETRIEVAL_ONLY = MODE_RETRIEVAL_ONLY_CONST
+
+#: Tất cả chế độ mà `RAGPipeline` hỗ trợ (T5.5 + T5.6).
+SUPPORTED_MODES: tuple[str, ...] = (MODE_RAG, MODE_NO_RAG, MODE_RETRIEVAL_ONLY)
+
+#: Các chế độ chưa được hỗ trợ (giữ cho tương thích; T5.6 đã hỗ trợ hết).
+PENDING_MODES: tuple[str, ...] = ()
 
 #: Lý do từ chối khi backend LLM lỗi (§5.10).
 REASON_ERROR = "ERROR"
@@ -75,7 +96,7 @@ UPLOAD_ARTWORK_ID = "upload"
 
 
 class InvalidModeError(Exception):
-    """Chế độ hỏi đáp chưa được hỗ trợ (baseline thuộc T5.6)."""
+    """Chế độ hỏi đáp không được hỗ trợ."""
 
     def __init__(self, mode: str) -> None:
         super().__init__(mode)
@@ -83,8 +104,8 @@ class InvalidModeError(Exception):
 
     def __str__(self) -> str:
         return (
-            f"Chế độ {self.mode!r} chưa được hỗ trợ ở T5.5. "
-            f"Các chế độ baseline ({', '.join(PENDING_MODES)}) sẽ có ở T5.6."
+            f"Chế độ {self.mode!r} không hợp lệ. "
+            f"Các chế độ hợp lệ: {', '.join(SUPPORTED_MODES)}."
         )
 
 
@@ -98,7 +119,8 @@ class RAGRequest:
       giá trị ``evidence.top_k`` trong config.
     - ``overrides``: ghi đè config theo từng request (UI sliders), ghi đè
       theo thứ tự §6.1 (sau mọi lớp khác).
-    - ``mode``: ``rag`` (T5.5); các chế độ baseline thuộc T5.6.
+    - ``mode``: ``rag`` (đầy đủ), ``no_rag`` hoặc ``retrieval_only``
+      (hai baseline end-to-end của §8.3 bảng T2).
     """
 
     question: str = ""
@@ -400,9 +422,18 @@ class RAGPipeline:
 
     # -- pipeline --------------------------------------------------------
     def answer(self, request: RAGRequest) -> RAGResponse:
-        """Chạy trọn pipeline và trả về `RAGResponse` (SYSTEM_DESIGN §5.1)."""
+        """Chạy trọn pipeline và trả về `RAGResponse` (SYSTEM_DESIGN §5.1).
+
+        Ba chế độ (T5.5 + T5.6):
+
+        - ``rag``: đầy đủ — retrieval → rerank → gate → evidence → context →
+          prompt → LLM → hậu kiểm citation.
+        - ``no_rag``: baseline chỉ có LLM (bảng T2 của §8.3).
+        - ``retrieval_only``: baseline có retrieval + bằng chứng, không có LLM
+          (bảng T2 của §8.3).
+        """
         mode = str(request.mode or MODE_RAG).strip().lower()
-        if mode != MODE_RAG:
+        if mode not in SUPPORTED_MODES:
             raise InvalidModeError(mode)
 
         cfg = self._effective_cfg(request)
@@ -415,7 +446,16 @@ class RAGPipeline:
         has_image = image_path is not None
 
         try:
-            response = self._run(request, cfg, trace, question, image_path, has_image)
+            if mode == MODE_NO_RAG:
+                response = self._run_no_rag(cfg, trace, question)
+            elif mode == MODE_RETRIEVAL_ONLY:
+                response = self._run_retrieval_only(
+                    cfg, trace, question, image_path, has_image
+                )
+            else:
+                response = self._run(
+                    request, cfg, trace, question, image_path, has_image
+                )
         except Exception as exc:  # noqa: BLE001 - bước bắt buộc hỏng → ERROR (§6.5)
             response = self._error_response(trace, exc)
         finally:
@@ -443,20 +483,15 @@ class RAGPipeline:
             trace=trace,
         )
 
-    def _run(
+    def _do_query_plan(
         self,
-        request: RAGRequest,
         cfg: Config,
         trace: Trace,
         question: str,
-        image_path: Path | None,
         has_image: bool,
-    ) -> RAGResponse:
-        """Thân của `answer()`, tách riêng để dễ đọc và dễ test."""
-        response = RAGResponse(trace=trace)
-        translator = self._resolve_translator()
-
-        # -- 1. Query plan (§5.2) ----------------------------------------
+        translator: Any,
+    ) -> Any:
+        """Bước 1 — query plan (§5.2). Dùng chung cho cả 3 chế độ."""
         plan_fn = self._component("build_query_plan", build_query_plan)
         with trace.step("query_plan") as step:
             try:
@@ -471,17 +506,18 @@ class RAGPipeline:
                 kb_titles=titles,
             )
             step.set_info(qtype=plan.qtype, lang=plan.lang)
-        trace.query = {
-            "raw": question,
-            "lang": plan.lang,
-            "qtype": plan.qtype,
-            "translated_en": plan.translated_en,
-            "clip_text": plan.clip_text,
-            "matched_title": plan.matched_title,
-        }
-        response.query = dict(trace.query)
+        return plan
 
-        # -- 2. Truy xuất lai (§5.3) -------------------------------------
+    def _do_retrieve(
+        self,
+        cfg: Config,
+        trace: Trace,
+        question: str,
+        image_path: Path | None,
+        plan: Any,
+        translator: Any,
+    ) -> list[Any]:
+        """Bước 2 — truy xuất lai (§5.3). Dùng chung cho `rag` và `retrieval_only`."""
         retrieve_fn = self._component("retrieve", retrieve)
         with trace.step("retrieve") as step:
             retrieved = retrieve_fn(
@@ -492,9 +528,17 @@ class RAGPipeline:
                 translator=translator,
             )
             step.set_info(candidates=len(getattr(retrieved, "items", []) or []))
-        items = list(getattr(retrieved, "items", []) or [])
+        return list(getattr(retrieved, "items", []) or [])
 
-        # -- 3. Rerank BLIP-ITM (§5.4) -----------------------------------
+    def _do_rerank(
+        self,
+        cfg: Config,
+        trace: Trace,
+        items: Sequence[Any],
+        plan: Any,
+        question: str,
+    ) -> Any:
+        """Bước 3 — rerank BLIP-ITM (§5.4). Dùng chung cho `rag` và `retrieval_only`."""
         rerank_fn = self._component("rerank", rerank_items)
         reranked: Any = None
         with trace.step("rerank", required=False) as step:
@@ -510,10 +554,17 @@ class RAGPipeline:
                 skipped=bool(getattr(reranked, "skipped", True)),
                 reason=str(getattr(reranked, "reason", "") or ""),
             )
+        return reranked
 
-        candidates = self._merge_candidates(items, reranked)
-
-        # -- 4. Cổng từ chối (§5.5) — chạy trước khi dựng evidence ------
+    def _do_gate(
+        self,
+        cfg: Config,
+        trace: Trace,
+        candidates: Sequence[Any],
+        plan: Any,
+        has_image: bool,
+    ) -> Any:
+        """Bước 4 — cổng từ chối (§5.5). Dùng chung cho `rag` và `retrieval_only`."""
         load_fields_fn = self._component("load_field_values", load_field_values)
         abstain_fn = self._component("check_abstain", check_abstain)
         with trace.step("abstain_gate") as step:
@@ -541,6 +592,48 @@ class RAGPipeline:
             "gate": decision.to_dict() if hasattr(decision, "to_dict") else dict(decision),
             "post": None,
         }
+        return decision
+
+    @staticmethod
+    def _set_query_trace(trace: Trace, response: RAGResponse, plan: Any, question: str) -> None:
+        """Ghi thông tin truy vấn vào trace và response (§5.1)."""
+        trace.query = {
+            "raw": question,
+            "lang": plan.lang,
+            "qtype": plan.qtype,
+            "translated_en": plan.translated_en,
+            "clip_text": plan.clip_text,
+            "matched_title": plan.matched_title,
+        }
+        response.query = dict(trace.query)
+
+    def _run(
+        self,
+        request: RAGRequest,
+        cfg: Config,
+        trace: Trace,
+        question: str,
+        image_path: Path | None,
+        has_image: bool,
+    ) -> RAGResponse:
+        """Thân của `answer()`, tách riêng để dễ đọc và dễ test."""
+        response = RAGResponse(trace=trace)
+        translator = self._resolve_translator()
+
+        # -- 1. Query plan (§5.2) ----------------------------------------
+        plan = self._do_query_plan(cfg, trace, question, has_image, translator)
+        self._set_query_trace(trace, response, plan, question)
+
+        # -- 2. Truy xuất lai (§5.3) -------------------------------------
+        items = self._do_retrieve(cfg, trace, question, image_path, plan, translator)
+
+        # -- 3. Rerank BLIP-ITM (§5.4) -----------------------------------
+        reranked = self._do_rerank(cfg, trace, items, plan, question)
+
+        candidates = self._merge_candidates(items, reranked)
+
+        # -- 4. Cổng từ chối (§5.5) — chạy trước khi dựng evidence ------
+        decision = self._do_gate(cfg, trace, candidates, plan, has_image)
 
         if bool(getattr(decision, "abstained", False)):
             # Dừng sớm: không dựng evidence, không dựng context, không gọi LLM.
@@ -666,6 +759,170 @@ class RAGPipeline:
         response.latency_ms = self._latency_ms(trace)
         return response
 
+    def _run_no_rag(
+        self,
+        cfg: Config,
+        trace: Trace,
+        question: str,
+    ) -> RAGResponse:
+        """Chế độ baseline ``no_rag`` (§8.3 bảng T2).
+
+        Chỉ có LLM: **không** retrieval, **không** evidence, **không** citation.
+        Prompt là ``no_rag_vi`` (dặn "nếu không chắc hãy nói không biết"). Chế độ
+        này đo được mức độ bịa của LLM khi không có bằng chứng nào.
+
+        Vì không có evidence nên **không** chạy hậu kiểm citation: mọi nhãn
+        ``[IMG-xx]`` mà LLM tự bịa ra đều không hợp lệ và sẽ bị xoá.
+        """
+        response = RAGResponse(trace=trace)
+        translator = self._resolve_translator()
+
+        # -- 1. Query plan (§5.2) — chỉ để lấy qtype cho trace ------------
+        plan = self._do_query_plan(cfg, trace, question, False, translator)
+        self._set_query_trace(trace, response, plan, question)
+
+        # -- 2. Prompt (§5.8) — không có bằng chứng ------------------------
+        prompt_fn = self._component("render_prompt", render_prompt)
+        prompt_name = no_rag_prompt_name(cfg)
+        with trace.step("prompt") as step:
+            prompt = prompt_fn(
+                prompt_name,
+                context="",
+                question=question,
+            )
+            gen = self._merge_gen(prompt, cfg)
+            step.set_info(prompt=prompt_name, messages=len(prompt.messages))
+
+        # -- 3. Sinh câu trả lời (§6.3) ------------------------------------
+        generate_fn = self._component("generate", self._generate)
+        result: Any = None
+        with trace.step("generate", required=False) as step:
+            result = generate_fn(prompt.messages, **gen)
+            answer_text = str(getattr(result, "text", "") or "")
+            trace.raw_llm_answer = answer_text
+            response.tokens = {
+                "prompt": int(getattr(result, "prompt_tokens", 0) or 0),
+                "completion": int(getattr(result, "completion_tokens", 0) or 0),
+                "total": int(getattr(result, "total_tokens", 0) or 0),
+            }
+            step.set_info(
+                latency_ms=int(getattr(result, "latency_ms", 0) or 0),
+                cached=bool(getattr(result, "cached", False)),
+            )
+
+        if result is None:
+            info = dict(trace.steps[-1].get("info", {}) or {}) if trace.steps else {}
+            error = str(info.get("error", "") or "lỗi không xác định")
+            trace.abstain["post"] = {"abstained": True, "reason": REASON_ERROR}
+            response.answer = (
+                "Xin lỗi, hệ thống không sinh được câu trả lời lúc này. "
+                "Vui lòng thử lại sau."
+            )
+            response.abstained = True
+            response.abstain_reason = REASON_ERROR
+            response.detail = error
+            response.latency_ms = self._latency_ms(trace)
+            return response
+
+        # Không có evidence ⇒ không có citation hợp lệ nào.
+        trace.abstain["post"] = {"abstained": False, "reason": ""}
+        response.answer = answer_text
+        response.evidence = []
+        response.citations = []
+        response.abstained = False
+        response.abstain_reason = None
+        response.latency_ms = self._latency_ms(trace)
+        return response
+
+    def _run_retrieval_only(
+        self,
+        cfg: Config,
+        trace: Trace,
+        question: str,
+        image_path: Path | None,
+        has_image: bool,
+    ) -> RAGResponse:
+        """Chế độ baseline ``retrieval_only`` (§8.3 bảng T2).
+
+        Có retrieval + rerank + cổng từ chối, nhưng **không** có LLM: câu trả
+        lời là tóm tắt ``overview`` của tác phẩm top-1 kèm nhãn ``[IMG-01]``.
+
+        - Cổng từ chối vẫn chạy (§5.5): câu ngoài kho báo "không biết" thay
+          vì trả top-1 bất kỳ — đồng thời cho phép so sánh abstention F1 giữa
+          các hệ thống.
+        - Evidence table đầy đủ (top-K) vẫn được trả về trong
+          ``RAGResponse.evidence`` để so sánh được với full RAG.
+        - Nhãn ``[IMG-01]`` do chính hàm dựng tạo ra nên **không** cần hậu
+          kiểm citation.
+        """
+        response = RAGResponse(trace=trace)
+        translator = self._resolve_translator()
+
+        # -- 1-3. Query plan → retrieve → rerank --------------------------
+        plan = self._do_query_plan(cfg, trace, question, has_image, translator)
+        self._set_query_trace(trace, response, plan, question)
+        items = self._do_retrieve(cfg, trace, question, image_path, plan, translator)
+        reranked = self._do_rerank(cfg, trace, items, plan, question)
+        candidates = self._merge_candidates(items, reranked)
+
+        # -- 4. Cổng từ chối (§5.5) — dừng sớm nếu không đủ bằng chứng ----
+        decision = self._do_gate(cfg, trace, candidates, plan, has_image)
+        if bool(getattr(decision, "abstained", False)):
+            response.answer = STANDARD_DECLINE_VI
+            response.abstained = True
+            response.abstain_reason = str(getattr(decision, "reason", "") or "") or None
+            response.detail = str(getattr(decision, "detail", "") or "")
+            trace.abstain["post"] = {"abstained": True, "reason": ""}
+            response.latency_ms = self._latency_ms(trace)
+            return response
+
+        # -- 5. Evidence (§5.6) — giữ nguyên để evidence table đầy đủ -----
+        evidence_fn = self._component("build_evidence", build_evidence)
+        evidence_items: list[EvidenceItem] = []
+        with trace.step("evidence", required=False) as step:
+            evidence_result = evidence_fn(
+                cfg,
+                question,
+                qtype=plan.qtype,
+                translated_en=plan.translated_en,
+                items=items,
+                reranked=reranked,
+            )
+            evidence_items = list(getattr(evidence_result, "items", []) or [])
+            step.set_info(count=len(evidence_items))
+        if has_image and image_path is not None:
+            # Ảnh người dùng tải lên cũng là một evidence (nhãn `IMG-U`),
+            # giống hệt mode `rag` — để evidence table của hai chế độ
+            # so sánh được với nhau ở bảng T2 (§8.3).
+            evidence_items.append(
+                self._component(
+                    "upload_evidence",
+                    _upload_evidence,
+                )(
+                    cfg,
+                    image_path,
+                    plan.qtype,
+                    plan.translated_en,
+                )
+            )
+        response.evidence = evidence_items
+
+        # -- 6. Câu trả lời từ top-1 (không có LLM) ------------------------
+        max_words = _as_int(_cfg_get(cfg, "context.max_snippet_words", None), 120)
+        with trace.step("summary") as step:
+            answer = summarize_top1(evidence_items, max_snippet_words=max_words)
+            step.set_info(chars=len(answer))
+        trace.abstain["post"] = {"abstained": False, "reason": ""}
+        response.answer = answer
+        # Nhãn lấy từ evidence top-1 thật (thường là `IMG-01`, nhưng có thể là
+        # `IMG-U` nếu ảnh người dùng tải lên đứng đầu) → mọi citation sinh ra
+        # đều hợp lệ với evidence table (§5.9).
+        response.citations = [top1_label(evidence_items)] if answer else []
+        response.abstained = False
+        response.abstain_reason = None
+        response.latency_ms = self._latency_ms(trace)
+        return response
+
     # -- trợ giúp --------------------------------------------------------
     @staticmethod
     def _merge_candidates(items: Sequence[Any], reranked: Any) -> list[_Candidate]:
@@ -764,7 +1021,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--mode",
         default=MODE_RAG,
-        help="chế độ hỏi đáp (T5.5 chỉ có 'rag'; baseline thuộc T5.6)",
+        help=(
+            "chế độ hỏi đáp: "
+            f"{', '.join(SUPPORTED_MODES)} "
+            "(no_rag = chỉ LLM; retrieval_only = có bằng chứng nhưng không LLM)"
+        ),
     )
     parser.add_argument("--backend", default=None, help="backend LLM (vd. hf_local, groq)")
     parser.add_argument("--prompt", default=None, help="tên file prompt trong configs/prompts")
@@ -800,10 +1061,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     mode = str(args.mode or MODE_RAG).strip().lower()
-    if mode != MODE_RAG:
+    if mode not in SUPPORTED_MODES:
         print(
-            f"Chế độ {mode!r} chưa được hỗ trợ ở T5.5. "
-            f"Các chế độ baseline ({', '.join(PENDING_MODES)}) sẽ có ở T5.6."
+            f"Chế độ {mode!r} không hợp lệ. "
+            f"Các chế độ hợp lệ: {', '.join(SUPPORTED_MODES)}."
         )
         return 2
 
@@ -812,7 +1073,7 @@ def main(argv: list[str] | None = None) -> int:
         question=question,
         image=args.image,
         top_k=None if args.top_k is None else int(args.top_k),
-        mode=MODE_RAG,
+        mode=mode,
     )
     try:
         response = pipeline.answer(request)

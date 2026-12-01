@@ -138,6 +138,9 @@ llm:
   backend: hf_local
   model: qwen3b
   prompt: grounded_vi_v1
+  # Prompt riêng cho chế độ baseline `no_rag` (T5.6, §8.3 bảng T2):
+  # không có bằng chứng, chỉ dặn "nếu không chắc hãy nói không biết".
+  no_rag_prompt: no_rag_vi
   gen:
     max_new_tokens: 256
     temperature: 0.0

@@ -289,9 +289,24 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
   Cổng từ chối chạy **trước** bước evidence (khớp sơ đồ §3.1) để không tốn caption/VQA cho câu chắc
   chắn bị từ chối. `mode` `no_rag`/`retrieval_only` báo lỗi rõ ràng và trả exit code 2 (T5.6).
 
-### [ ] T5.6 Hai baseline: no-RAG và retrieval-only
+### [x] T5.6 Hai baseline: no-RAG và retrieval-only
 - **Files**: `src/artrag/pipeline/baselines.py`.
 - **Verify**: `uv run python -m artrag.pipeline.rag "…" --mode no_rag` và `--mode retrieval_only` cho ra output đúng định dạng `RAGResponse`.
+- **Kết quả (2026-12-01)**:
+  - Module mới `src/artrag/pipeline/baselines.py`: `MODE_NO_RAG`, `MODE_RETRIEVAL_ONLY`, `NO_RAG_PROMPT`, `overview_text()`, `top1_label()`, `summarize_top1()`, `build_no_rag_prompt()`, `no_rag_prompt_name()`.
+  - `src/artrag/pipeline/rag.py`: `SUPPORTED_MODES = (rag, no_rag, retrieval_only)`, `PENDING_MODES = ()`; tách helper dùng chung `_do_query_plan` / `_do_retrieve` / `_do_rerank` / `_do_gate` / `_set_query_trace`; thêm `_run_no_rag()` và `_run_retrieval_only()`; `answer()` phân nhánh 3 mode; CLI `--mode` nhận cả 3 chế độ, mode sai → exit 2.
+  - `no_rag`: chỉ gọi LLM (prompt `no_rag_vi`, `context=""`), **không** retrieval/evidence/citation; lỗi backend → `abstained=True`, `reason=ERROR` (§6.5).
+  - `retrieval_only`: giữ retrieve + rerank + gate abstention, **không** gọi LLM; trả tóm tắt `overview` của top-1 kèm nhãn thật của evidence top-1 (thường `IMG-01`, `IMG-U` nếu có ảnh upload); giữ nguyên evidence table top-K; dừng sớm khi gate từ chối.
+  - Config: thêm `llm.no_rag_prompt: no_rag_vi` vào `configs/default.yaml`.
+  - Test: `tests/test_baselines.py` (37 test) + sửa `tests/test_rag.py`. **Tổng suite: 902 test pass.**
+  - Verify lớp 1 (E2E `hf_local`, câu "Ai đã vẽ bức tranh hai anh em chèo thuyền đua?"):
+    | Mode | Kết quả | Latency |
+    |---|---|---|
+    | `no_rag` | trả lời "không biết" (không bịa), `evidence=[]`, `citations=[]` | query_plan 1.475 s + generate 92.6 s (LLM load lần đầu) |
+    | `retrieval_only` | `answer` = *The Biglin Brothers Turning the Stake* — Thomas Eakins, 1873 + `[IMG-01]`, 3 evidence | retrieve 42.1 s + rerank 23.6 s + evidence 10.6 s ≈ 80.6 s (không gọi LLM) |
+    | `retrieval_only` + `abstain.tau_text=0.99` | `abstained=true`, `reason=LOW_SCORE` (rule R1), dừng trước evidence | — |
+  - Verify lớp 2 (subagent độc lập): 29 mutant lần đầu → 22 KILT / 7 SURVIVED; 11/11 invariant §5.1/§5.5/§5.8/§5.9/§6.5/§6.6 ĐẠT. Đã sửa 1 lỗi thật (thiếu evidence `IMG-U` trong `retrieval_only`) + bổ sung 11 test; chạy lại mutation → **9/9 mutant mới đều KILT**.
+  - Ghi nhận: câu "Bức Mona Lisa đang trưng bày ở phòng nào?" **không** bị gate từ chối với ngưỡng mặc định (`max_raw_text=0.545 > τ_text=0.45`); đây là hành vi sẵn có của gate, không phải hồi quy của T5.6. Việc hiệu chỉnh lại ngưỡng thuộc T6/T8 (bảng T4 §8.3).
 
 ---
 
