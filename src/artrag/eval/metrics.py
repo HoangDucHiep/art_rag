@@ -437,9 +437,14 @@ def _abstention_metrics(pairs: Sequence[tuple[Mapping, Mapping]], aliases) -> di
         slot["n"] += 1
         slot["correct"] += int(ok)
         slot["abstained"] += int(abstained)
-    precision = _rate(tp, tp + fp)
-    recall = _rate(tp, tp + fn)
-    f1 = _rate(2 * precision * recall, precision + recall)
+    # Không xác định (mẫu số 0) -> None, để bảng hiện "–" thay vì 0.000 gây hiểu nhầm.
+    precision = _rate(tp, tp + fp) if (tp + fp) else None
+    recall = _rate(tp, tp + fn) if (tp + fn) else None
+    f1 = (
+        _rate(2 * precision * recall, precision + recall)
+        if precision is not None and recall is not None
+        else None
+    )
     by_group = {
         g: {
             "n": s["n"],

@@ -248,7 +248,7 @@ def test_all_abstained_and_empty():
     assert r["answer"]["coverage"] == 0.0 and r["answer"]["answer_correct"] == 0.0
     assert r["abstention"]["recall"] == 1.0 and r["abstention"]["over_abstain_rate"] == 1.0
     e = m.compute_qa_metrics([], [])
-    assert e["n"] == 0 and e["abstention"]["f1"] == 0.0
+    assert e["n"] == 0 and e["abstention"]["f1"] is None  # không xác định
     assert e["groundedness"] == {"mean": None, "n": 0}
     assert e["performance"]["total"]["p50"] is None
 

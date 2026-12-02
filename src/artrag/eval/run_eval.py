@@ -204,7 +204,9 @@ def apply_groundedness(
     """
     log = log or (lambda msg: None)
     try:
-        from artrag.eval import groundedness as G  # noqa: PLC0415
+        import importlib  # noqa: PLC0415
+
+        G = importlib.import_module("artrag.eval.groundedness")
 
         nli_fn = G.make_nli_fn(cfg, registry)
         score = G.score_groundedness
