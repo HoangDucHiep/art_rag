@@ -1,0 +1,9 @@
+# T3 ablation: prompt grounded_vi_v2_fewshot
+#   uv run python -m artrag.eval.run_eval --exp t3_prompt_v2
+eval_run:
+  description: "T3 ablation: prompt grounded_vi_v2_fewshot"
+  task: qa
+  mode: rag
+  split: all
+llm:
+  prompt: grounded_vi_v2_fewshot

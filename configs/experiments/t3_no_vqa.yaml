@@ -1,0 +1,9 @@
+# T3 ablation: bỏ VQA
+#   uv run python -m artrag.eval.run_eval --exp t3_no_vqa
+eval_run:
+  description: "T3 ablation: bỏ VQA"
+  task: qa
+  mode: rag
+  split: all
+evidence:
+  vqa: false

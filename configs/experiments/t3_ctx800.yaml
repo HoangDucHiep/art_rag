@@ -1,0 +1,9 @@
+# T3 ablation: context 800 token
+#   uv run python -m artrag.eval.run_eval --exp t3_ctx800
+eval_run:
+  description: "T3 ablation: context 800 token"
+  task: qa
+  mode: rag
+  split: all
+context:
+  max_tokens: 800

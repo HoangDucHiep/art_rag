@@ -1,0 +1,13 @@
+# T2: full grounded RAG, Groq API
+#   uv run python -m artrag.eval.run_eval --exp t2_rag_api
+eval_run:
+  description: "T2: full grounded RAG, Groq API"
+  task: qa
+  mode: rag
+  split: all
+llm:
+  backend: groq
+  model: qwen/qwen3.8-27b
+  fallback: null
+query:
+  translator: llm

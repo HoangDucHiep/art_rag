@@ -1,0 +1,28 @@
+# T1: CLIP-only, template T1, truy vấn VI
+#   uv run python -m artrag.eval.run_eval --exp t1_clip_t1_vi
+eval_run:
+  description: "T1: CLIP-only, template T1, truy vấn VI"
+  task: retrieval
+  mode: rag
+  split: all
+  query_field: query_vi
+  rerank: false
+  top_n: 50
+  rerank_n: 20
+query:
+  clip_template: T1
+retrieval:
+  branch_weights:
+    ARTIST: [1, 0]
+    DATE: [1, 0]
+    LOCATION: [1, 0]
+    PROVENANCE: [1, 0]
+    MEDIUM: [1, 0]
+    CULTURE: [1, 0]
+    ARTIST_BIO: [1, 0]
+    VISUAL: [1, 0]
+    CONTENT: [1, 0]
+    RELATED: [1, 0]
+    IDENTIFY: [1, 0]
+    GENERAL: [1, 0]
+    default_meta: [1, 0]

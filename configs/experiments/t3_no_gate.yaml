@@ -1,0 +1,9 @@
+# T3 ablation: tắt gate abstention
+#   uv run python -m artrag.eval.run_eval --exp t3_no_gate
+eval_run:
+  description: "T3 ablation: tắt gate abstention"
+  task: qa
+  mode: rag
+  split: all
+abstain:
+  enabled: false

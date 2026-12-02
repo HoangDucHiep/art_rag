@@ -1,0 +1,31 @@
+# T1: CLIP + BLIP-ITM rerank, w_clip=0.7, w_blip=0.3
+#   uv run python -m artrag.eval.run_eval --exp t1_clip_blip_70_30
+eval_run:
+  description: "T1: CLIP + BLIP-ITM rerank, w_clip=0.7, w_blip=0.3"
+  task: retrieval
+  mode: rag
+  split: all
+  query_field: query_vi
+  rerank: true
+  top_n: 50
+  rerank_n: 20
+query:
+  clip_template: T1
+retrieval:
+  branch_weights:
+    ARTIST: [1, 0]
+    DATE: [1, 0]
+    LOCATION: [1, 0]
+    PROVENANCE: [1, 0]
+    MEDIUM: [1, 0]
+    CULTURE: [1, 0]
+    ARTIST_BIO: [1, 0]
+    VISUAL: [1, 0]
+    CONTENT: [1, 0]
+    RELATED: [1, 0]
+    IDENTIFY: [1, 0]
+    GENERAL: [1, 0]
+    default_meta: [1, 0]
+rerank:
+  w_clip: 0.7
+  w_blip: 0.3

@@ -1,0 +1,9 @@
+# T3 ablation: không rerank
+#   uv run python -m artrag.eval.run_eval --exp t3_rerank_never
+eval_run:
+  description: "T3 ablation: không rerank"
+  task: qa
+  mode: rag
+  split: all
+rerank:
+  mode: never

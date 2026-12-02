@@ -1,0 +1,9 @@
+# T3 ablation: evidence top_k = 1
+#   uv run python -m artrag.eval.run_eval --exp t3_k1
+eval_run:
+  description: "T3 ablation: evidence top_k = 1"
+  task: qa
+  mode: rag
+  split: all
+evidence:
+  top_k: 1

@@ -1,0 +1,10 @@
+# T2: full grounded RAG, Qwen local
+#   uv run python -m artrag.eval.run_eval --exp t2_rag_qwen
+eval_run:
+  description: "T2: full grounded RAG, Qwen local"
+  task: qa
+  mode: rag
+  split: all
+llm:
+  backend: hf_local
+  model: qwen3b

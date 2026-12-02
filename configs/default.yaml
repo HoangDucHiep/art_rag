@@ -16,6 +16,10 @@ eval:
   dev_ratio: 0.3
   # Tên file đầu ra.
   out_file: qa.jsonl
+  # --- T6.5/T6.6: groundedness bằng NLI (§8.2), chỉ chạy khi bật hoặc --groundedness ---
+  groundedness:
+    enabled: false
+    threshold: 0.5
   # --- T6.3: truy vấn thị giác (§8.1 A) ---
   # Số truy vấn mô tả thị giác (LLM viết lại `description`).
   visual_count: 200

@@ -1,0 +1,7 @@
+# T2: retrieval-only (tóm tắt top-1, không LLM)
+#   uv run python -m artrag.eval.run_eval --exp t2_retrieval_only
+eval_run:
+  description: "T2: retrieval-only (tóm tắt top-1, không LLM)"
+  task: qa
+  mode: retrieval_only
+  split: all

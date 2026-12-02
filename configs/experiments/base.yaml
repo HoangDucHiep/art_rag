@@ -1,0 +1,11 @@
+# Baseline: full grounded RAG, cấu hình mặc định (Qwen local, rerank BLIP-ITM)
+#   uv run python -m artrag.eval.run_eval --exp base
+eval_run:
+  description: "Baseline: full grounded RAG, cấu hình mặc định (Qwen local, rerank BLIP-ITM)"
+  task: both
+  mode: rag
+  split: all
+  query_field: query_vi
+  rerank: true
+  top_n: 50
+  rerank_n: 20

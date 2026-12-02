@@ -1,0 +1,10 @@
+# T2: full RAG, FLAN-T5 + dịch EN/VI
+#   uv run python -m artrag.eval.run_eval --exp t2_rag_flan
+eval_run:
+  description: "T2: full RAG, FLAN-T5 + dịch EN/VI"
+  task: qa
+  mode: rag
+  split: all
+llm:
+  backend: flan_t5
+  model: flan_t5

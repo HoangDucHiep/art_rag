@@ -1,0 +1,7 @@
+# T2: no-RAG (chỉ LLM, prompt no_rag_vi)
+#   uv run python -m artrag.eval.run_eval --exp t2_no_rag
+eval_run:
+  description: "T2: no-RAG (chỉ LLM, prompt no_rag_vi)"
+  task: qa
+  mode: no_rag
+  split: all

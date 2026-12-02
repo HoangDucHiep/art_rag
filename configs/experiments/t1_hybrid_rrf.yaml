@@ -1,0 +1,13 @@
+# T1: hybrid CLIP + BGE-M3, hợp nhất RRF
+#   uv run python -m artrag.eval.run_eval --exp t1_hybrid_rrf
+eval_run:
+  description: "T1: hybrid CLIP + BGE-M3, hợp nhất RRF"
+  task: retrieval
+  mode: rag
+  split: all
+  query_field: query_vi
+  rerank: false
+  top_n: 50
+  rerank_n: 20
+retrieval:
+  fuse: rrf
