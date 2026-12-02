@@ -67,10 +67,197 @@ DEFAULT_DEV_RATIO = 0.3
 #: (mô hình dịch cảm xúc) không bị loại hàng loạt.
 MAX_DESCRIPTION_WORDS = 40
 
-#: Regex nhận dạng chuỗi chữ viết hoa liên tiếp (nghi vấn tên riêng).
+#: Regex nhận dạnh chuỗi chữ viết hoa liên tiếp (nghi vấn tên riêng).
 #: ``"Van Gogh"`` -> khop; ``"A Boy"`` -> khop nhiều nhưng sẽ bị loại bởi
 #: danh sách tên đã biết; ``"the"`` -> khong khop.
-_PROPER_NOUN_RE = re.compile(r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)\b")
+_PROPER_NOUN_RE = re.compile(r"(?<![A-Za-z'])([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)(?![A-Za-z'])")
+
+#: Regex nhận dạng **một từ** viết hoa giữa câu (nghi vấn tên riêng).
+#:
+#: Chỉ khớp **tiếng Anh** (A-Z): tiếng Việt viết hoa đầu từ rất phổ biến
+#: ("Một người", "Ba nhân vật") -> quy tắc này sẽ báo động giả hàng loạt.
+#: Dấu nháy đơn cũng bị loại trừ ("Ge'ez" không phải tên riêng).
+_SINGLE_CAPITALIZED_RE = re.compile(r"(?<![A-Za-z'])([A-Z][a-z]+)(?![A-Za-z'])")
+
+#: Regex nhận dạng ký tự có dấu tiếng Việt.
+_VIETNAMESE_DIACRITIC_RE = re.compile(r"[À-ỹĐđ]")
+
+#: Tính từ màu sắc -> được phép viết hoa giữa câu, không phải tên riêng.
+_CAPITALIZED_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        "black",
+        "white",
+        "red",
+        "blue",
+        "green",
+        "brown",
+        "gray",
+        "grey",
+        "golden",
+        "gold",
+        "silver",
+        "pink",
+        "purple",
+        "orange",
+        "yellow",
+    }
+)
+
+#: Tính từ văn hoá / dân tộc / trường phái -> được phép viết hoa giữa câu
+#: trong mô tả thị giác (mô tả tranh theo trường phái là hợp lệ, vd "Mughal
+#: painting", "a Chinese landscape"). KHÔNG phải tên riêng.
+_CULTURAL_ADJECTIVES: frozenset[str] = frozenset(
+    {
+        "chinese",
+        "japanese",
+        "indian",
+        "tibetan",
+        "roman",
+        "greek",
+        "european",
+        "african",
+        "american",
+        "russian",
+        "italian",
+        "french",
+        "german",
+        "dutch",
+        "spanish",
+        "islamic",
+        "hindu",
+        "daoist",
+        "buddhist",
+        "mughal",
+        "rococo",
+        "baroque",
+        "gothic",
+        "renaissance",
+        "impressionist",
+        "indigenous",
+        "mediterranean",
+        "persian",
+        "ottoman",
+        "byzantine",
+        "nepalese",
+        "burmese",
+        "khmer",
+        "vietnamese",
+        "korean",
+        "mongolian",
+        "florentine",
+        "venetian",
+        "sicilian",
+        "catalan",
+        "flemish",
+        "polish",
+        "hungarian",
+        "austrian",
+        "swedish",
+        "norwegian",
+        "danish",
+        "finnish",
+        "portuguese",
+        "asian",
+        "arab",
+        "modern",
+        "contemporary",
+        "folk",
+        "tribal",
+        "northern",
+        "southern",
+        "eastern",
+        "western",
+        "central",
+    }
+)
+
+#: Từ chức năng trong tiêu đề ("The", "of"...) -> không làm tiêu đề đặc trưng.
+_TITLE_FUNCTION_WORDS: frozenset[str] = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "of",
+        "in",
+        "on",
+        "with",
+        "and",
+        "at",
+        "from",
+        "to",
+        "for",
+        "by",
+        "or",
+        "de",
+        "la",
+        "le",
+        "van",
+        "von",
+    }
+)
+
+#: Từ chung trong tiêu đề -> tiêu đề chỉ gồm các từ này là **không đặc
+#: trưng** (vd "Portrait of a Man") -> không coi là rò tên tác phẩm.
+_GENERIC_TITLE_WORDS: frozenset[str] = frozenset(
+    {
+        "landscape",
+        "landscapes",
+        "portrait",
+        "portraits",
+        "view",
+        "views",
+        "scene",
+        "scenes",
+        "figure",
+        "figures",
+        "study",
+        "design",
+        "drawing",
+        "drawings",
+        "painting",
+        "paintings",
+        "photograph",
+        "photographs",
+        "poster",
+        "posters",
+        "print",
+        "prints",
+        "illustration",
+        "illustrations",
+        "interior",
+        "interiors",
+        "exterior",
+        "exteriors",
+        "building",
+        "buildings",
+        "city",
+        "river",
+        "boat",
+        "boats",
+        "horse",
+        "horses",
+        "dog",
+        "dogs",
+        "woman",
+        "women",
+        "man",
+        "men",
+        "girl",
+        "girls",
+        "boy",
+        "boys",
+        "night",
+        "day",
+        "untitled",
+        "self",
+        "portrait",
+    }
+)
+
+#: Từ viết hoa giữa câu là **danh từ tôn thừng / nhân vật lịch sử** -> phải
+#: loại khỏi mô tả thị giác (mục tiêu §8.1 A: mô tả không có tên riêng).
+#: (Được xử lý chung bởi :func:`find_single_capitalized`: mọi từ đơn viết
+#: hoa giữa câu đều bị coi là nghi vấn trừ khi nằm trong danh sách cho phép.)
 
 #: Từ tiếng Anh hay xuất hiện ở đầu câu -> bỏ qua khi săn tên riêng.
 _COMMON_SENTENCE_STARTERS = frozenset(
@@ -127,6 +314,135 @@ _COMMON_SENTENCE_STARTERS = frozenset(
         "back",
     }
 )
+
+#: Từ tiếng Anh hay viết hoa giữa câu nhưng **không phải** tên riêng (số
+#: từ, từ chỉ định, danh từ chung). Dùng để giảm báo động giả khi săn từ
+#: đơn viết hoa giữa câu.
+_ALLOWED_MID_SENTENCE_CAPITALIZED: frozenset[str] = frozenset(
+    {
+        "both",
+        "several",
+        "various",
+        "many",
+        "few",
+        "other",
+        "others",
+        "another",
+        "such",
+        "same",
+        "different",
+        "another",
+        "half",
+        "third",
+        "quarter",
+        "first",
+        "second",
+        "third",
+        "fourth",
+        "fifth",
+        "last",
+        "next",
+        "front",
+        "back",
+        "left",
+        "right",
+        "top",
+        "bottom",
+        "middle",
+        "center",
+        "centre",
+        "upper",
+        "lower",
+        "inside",
+        "outside",
+        "behind",
+        "above",
+        "below",
+        "near",
+        "far",
+        "beneath",
+        "beside",
+        "between",
+        "among",
+        "against",
+        "toward",
+        "towards",
+        "along",
+        "across",
+        "around",
+        "behind",
+        "beyond",
+        "without",
+        "within",
+        "under",
+        "over",
+        "while",
+        "when",
+        "where",
+        "which",
+        "who",
+        "whose",
+        "and",
+        "but",
+        "so",
+        "then",
+        "now",
+        "also",
+        "still",
+        "yet",
+        "even",
+        "not",
+        "no",
+        "yes",
+        "perhaps",
+        "maybe",
+        "however",
+        "therefore",
+        "meanwhile",
+        "moreover",
+        "besides",
+        "instead",
+        "indeed",
+        "almost",
+        "only",
+        "just",
+        "even",
+        "his",
+        "her",
+        "their",
+        "its",
+        "our",
+        "your",
+        "my",
+        "some",
+        "any",
+        "all",
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "both",
+        "there",
+        "here",
+        "now",
+        "then",
+        "today",
+        "tonight",
+        "yesterday",
+        "front",
+        "god",
+        "gods",
+        "heaven",
+        "hell",
+    }
+)
+
 
 #: Tiêu đề KB một từ nhưng quá chung -> không dùng làm "tên riêng" (tránh báo
 #: động giả khi mô tả vô tình dùng đúng từ đó).
@@ -246,6 +562,127 @@ def _matches_capitalized(text: str, phrase: str) -> bool:
     return False
 
 
+def find_single_capitalized(text: str) -> list[str]:
+    """Từ **một từ** viết hoa giữa câu (nghi vấn tên riêng).
+
+    Regex ``_PROPER_NOUN_RE`` chỉ bắt được cụm **từ 2 từ trở lên** viết hoa
+    liên tiếp, nên bỏ lọt các tên riêng một từ nằm giữa câu (vd "Christ",
+    "Buddha", "Shiva"). Mô tả thị giác §8.1 A phải **không có tên riêng**,
+    nên mọi từ viết hoa giữa câu đều bị coi là nghi vấn, trừ:
+
+    - từ ở đầu câu (quy tắc viết hoa câu, không phải tên riêng),
+    - từ trong :data:`_CAPITALIZED_ALLOWLIST` (màu sắc).
+
+    Quy tắc này **chỉ áp cho văn bản tiếng Anh**: tiếng Việt viết hoa đầu
+    từ rất phổ biến ("Một người đàn ông", "Trên bàn có") nên quy tắc sẽ báo
+    động giả hàng loạt. Tên riêng trong mô tả tiếng Việt vẫn được bắt bằng
+    so khớp với tên đã biết trong KB (hàm ``_matches_capitalized`` giữ
+    nguyên dấu tiếng Việt).
+    """
+    raw = _text(text)
+    if _VIETNAMESE_DIACRITIC_RE.search(raw):
+        # Văn bản tiếng Việt -> không dùng quy tắc viết hoa giữa câu.
+        return []
+    found: list[str] = []
+    for match in _SINGLE_CAPITALIZED_RE.finditer(raw):
+        word = match.group(1)
+        prefix = raw[: match.start()].rstrip()
+        if not prefix or prefix[-1] in ".!?:\n":
+            # Đầu câu -> quy tắc viết hoa câu.
+            continue
+        if word.lower() in _CAPITALIZED_ALLOWLIST:
+            continue
+        if word.lower() in _CULTURAL_ADJECTIVES:
+            continue
+        if word.lower() in _ALLOWED_MID_SENTENCE_CAPITALIZED:
+            continue
+        found.append(word)
+    return found
+
+
+def is_distinctive_title(title: str) -> bool:
+    """Tiêu đề KB có **đặc trưng** hay không (dùng để phát hiện rò tiêu đề).
+
+    Tiêu đề chỉ gồm các từ chung ("Portrait of a Man", "Landscape") thì rất
+    dễ xuất hiện vô tình trong một mô tả thị giác -> không coi là rò.
+    Ngược lại "The Crucifixion" hay "Seasonal Landscapes" là tiêu đề **đặc
+    trưng** -> mô tả chứa cụm đó là rò tên tác phẩm.
+    """
+    words = [word for word in _norm(title).split() if word]
+    if not words:
+        return False
+    distinctive = [
+        word
+        for word in words
+        if word not in _TITLE_FUNCTION_WORDS and word not in _GENERIC_TITLE_WORDS
+    ]
+    return bool(distinctive)
+
+
+def build_distinctive_title_phrases(
+    kb_titles: Sequence[str],
+) -> list[tuple[str, str]]:
+    """Chuẩn bị **cụm chuẩn hóa đầy đủ** của các tiêu đề KB đặc trưng.
+
+    Trả về danh sách ``(tiêu đề gốc, cụm đã chuẩn hóa)``. Cụm phải xuất
+    hiện **liên tiếp, đầy đủ** trong văn bản -> tránh báo động giả kiểu
+    mô tả "a young man" khớp với tiêu đề "Portrait of a Young Man".
+
+    Tính **một lần** rồi dùng lại cho nhiều văn bản -> tránh normalize lại
+    toàn bộ KB cho mỗi mô tả.
+    """
+    prepared: list[tuple[str, str]] = []
+    for title in kb_titles:
+        title_text = _text(title)
+        if not title_text or not is_distinctive_title(title_text):
+            continue
+        phrase = _norm(title_text)
+        # Cụm nhiều từ mới đủ đặc trưng.
+        if len(phrase.split()) < 2:
+            continue
+        prepared.append((title_text, phrase))
+    return prepared
+
+
+def find_leaked_titles(
+    text: str,
+    kb_titles: Sequence[str] | Sequence[tuple[str, str]],
+) -> list[str]:
+    """Tiêu đề KB **đặc trưng** xuất hiện trong văn bản (kể cả viết thường).
+
+    Tiêu đề phải xuất hiện **đầy đủ, liên tiếp** (đã bỏ dấu, hạ chữ hoa) để
+    bị coi là rò tên tác phẩm. Nhờ vậy:
+
+    - bắt được rò viết **thường** ("seasonal landscapes" trong mô tả),
+    - không báo động giả với mô tả thị giác chung ("a young man" **không**
+      khớp "Portrait of a Young Man" vì thiếu các từ "portrait of a").
+
+    Tiêu đề chỉ gồm từ chung ("Portrait of a Man", "Landscape") được loại
+    bởi :func:`is_distinctive_title`.
+
+    ``kb_titles`` có thể là danh sách tiêu đề thô **hoặc** kết quả của
+    :func:`build_distinctive_title_phrases` (dùng để tiết kiệm thời gian khi
+    kiểm tra nhiều văn bản).
+    """
+    norm = _norm(_text(text))
+    if not norm:
+        return []
+    prepared: Sequence[tuple[str, str]]
+    first = kb_titles[0] if kb_titles else None
+    if isinstance(first, tuple):
+        prepared = list(kb_titles)  # type: ignore[arg-type]
+    else:
+        prepared = build_distinctive_title_phrases(kb_titles)  # type: ignore[arg-type]
+    violations: list[str] = []
+    for title_text, phrase in prepared:
+        if _contains_phrase(norm, phrase):
+            violations.append(title_text)
+    return violations
+
+
+
+
+
 def _fold_case(word: str) -> str:
     """Hạ chữ hoa nhưng **giữ nguyên dấu tiếng Việt**."""
     return word.lower()
@@ -323,9 +760,17 @@ def proper_noun_candidates(text: str) -> list[str]:
     """Các cụm chữ viết hoa liên tiếp trong văn bản (nghi vấn tên riêng).
 
     Bỏ qua cụm bắt đầu bằng từ thường dùng đầu câu.
+
+    Quy tắc này **chỉ áp cho tiếng Anh**: tiếng Việt viết hoa đầu từ rất
+    phổ biến ("Một người", "Ba nhân vật") -> sẽ báo động giả hàng loạt.
+    Tên riêng trong mô tả tiếng Việt vẫn được bắt bằng so khớp với tên đã
+    biết trong KB (hàm ``_matches_capitalized`` giữ nguyên dấu).
     """
+    raw = _text(text)
+    if _VIETNAMESE_DIACRITIC_RE.search(raw):
+        return []
     found: list[str] = []
-    for match in _PROPER_NOUN_RE.finditer(_text(text)):
+    for match in _PROPER_NOUN_RE.finditer(raw):
         phrase = match.group(1)
         first = phrase.split()[0].lower()
         if first in _COMMON_SENTENCE_STARTERS:
@@ -337,14 +782,18 @@ def proper_noun_candidates(text: str) -> list[str]:
 def find_proper_nouns(
     text: str,
     known_names: Iterable[str],
+    kb_titles: Sequence[str] | Sequence[tuple[str, list[str]]] | None = None,
 ) -> list[str]:
     """Tên riêng trong văn bản mà KHÔNG nên xuất hiện.
 
-    Hai nguồn vi phạm:
+    Ba nguồn vi phạm:
 
     1. **Cụm chữ viết hoa liên tiếp** không bắt đầu bằng từ thường đầu câu
        (vd "Van Gogh", "New York").
-    2. **Cụm khớp với tên đã biết** trong KB (`title` / `artist_name`).
+    2. **Từ đơn viết hoa giữa câu** (vd "Christ", "Buddha", "Shiva") — regex
+       cụm viết hoa bỏ lọt trường hợp này.
+    3. **Cụm khớp với tên đã biết** trong KB (`title` / `artist_name`) hoặc
+       **rò tiêu đề tác phẩm** (tiêu đề đặc trưng xuất hiện trong mô tả).
 
     Quy tắc giảm báo động giả:
 
@@ -359,6 +808,9 @@ def find_proper_nouns(
     for phrase in proper_noun_candidates(raw):
         violations.append(phrase)
 
+    for word in find_single_capitalized(raw):
+        violations.append(word)
+
     for name in known_names:
         name = _text(name)
         if not name:
@@ -371,6 +823,9 @@ def find_proper_nouns(
             continue
         elif _contains_capitalized_token(raw, name):
             violations.append(name)
+
+    if kb_titles:
+        violations.extend(find_leaked_titles(raw, kb_titles))
 
     # Loại trùng, giữ thứ tự.
     seen: set[str] = set()
@@ -511,6 +966,78 @@ def _known_item_query_vi(title: str, translator: Any) -> str:
         return title
 
 
+#: Chỉ dẫn cho LLM khi dịch tiêu đề tác phẩm sang tiếng Việt.
+TRANSLATE_TITLE_INSTRUCTION = (
+    "Dịch tiêu đề tác phẩm này sang tiếng Việt một cách tự nhiên, "
+    "giữ nguyên nghĩa và giữ dạng tiêu đề (không thêm mô tả, không giải thích). "
+    "Chỉ trả về bản dịch."
+)
+
+
+def looks_vietnamese(text: str) -> bool:
+    """Văn bản có dấu tiếng Việt hay không (dùng để kiểm tra bản dịch)."""
+    return bool(re.search(r"[À-ỹĐđ]", _text(text)))
+
+
+def translate_title_with_llm(title: str, backend: Any) -> str:
+    """Dịch tiêu đề sang tiếng Việt bằng backend LLM (Groq).
+
+    Model dịch cục bộ (``vinai-translate-en2vi-v2``) dịch **kém** tiêu đề
+    dài: nhiều tiêu đề CMA là câu phức tạp ("Con vẹt nói chuyện với Khujasta
+    tại Beginning của Fifteenth Night, từ Tuti-nama") -> bản dịch rối hoặc
+    giữ nguyên tiếng Anh. Backend LLM cho bản dịch tự nhiên hơn nhiều.
+
+    Trả ``""`` nếu không dịch được (thiếu backend, lỗi mạng, hoặc bản dịch
+    không có dấu tiếng Việt) -> khi đó người gọi dùng bộ dịch cục bộ.
+    """
+    title = _text(title)
+    if not title or backend is None:
+        return ""
+    try:
+        result = backend.generate(
+            [
+                {"role": "system", "content": TRANSLATE_TITLE_INSTRUCTION},
+                {"role": "user", "content": title},
+            ],
+            max_new_tokens=160,
+            temperature=0.0,
+        )
+    except Exception:  # noqa: BLE001 - lỗi mạng -> thử bộ dịch cục bộ
+        return ""
+    translated = _text(getattr(result, "text", ""))
+    # Bỏ dấu ngoặc kép / dấu ngoặc kép kép mà LLM hay thêm.
+    translated = translated.strip().strip('"').strip("'").strip()
+    if not translated or not looks_vietnamese(translated):
+        return ""
+    return translated
+
+
+def build_known_item_query(
+    title: str,
+    translator: Any,
+    backend: Any = None,
+) -> tuple[str, str]:
+    """Dựng truy vấn known-item (tiêu đề đã dịch) + nguồn dịch.
+
+    Thứ tự ưu tiên:
+
+    1. **LLM** (Groq) — bản dịch tự nhiên, giữ được tiêu đề dài.
+    2. **Bộ dịch cục bộ** (``seq2seq`` vinai) — dự phòng khi LLM lỗi.
+    3. **Tiêu đề gốc** — dự phòng cuối cùng.
+
+    Trả ``(query_vi, nguồn)`` với nguồn là ``"llm"``, ``"seq2seq"`` hoặc
+    ``"original"``.
+    """
+    translated = translate_title_with_llm(title, backend)
+    if translated:
+        return translated, "llm"
+    local = _known_item_query_vi(title, translator)
+    if local and local != _text(title) and looks_vietnamese(local):
+        return local, "seq2seq"
+    return _text(title), "original"
+
+
+
 def build_visual_query_item(
     artwork_id: str,
     query_vi: str,
@@ -596,6 +1123,13 @@ def generate_visual_queries(
       (LLM trả về JSON sai, mô tả quá dài, hoặc còn sót tên riêng).
     """
     known_names = build_known_names(artwork_rows)
+    kb_titles = [
+        _text(row.get("title"))
+        for row in artwork_rows
+        if _text(row.get("title"))
+    ]
+    # Chuẩn bị cụm tiêu đề đặc trưng **một lần** cho toàn bộ KB.
+    title_windows = build_distinctive_title_phrases(kb_titles)
     selected = sample_by_department(artwork_rows, visual_count, seed=seed)
     # Dự phòng: nếu một số tác phẩm bị loại (LLM rác / còn tên riêng / quá
     # dài) thì lấy thêm từ các department còn hàng để đủ `visual_count`.
@@ -641,8 +1175,8 @@ def generate_visual_queries(
             return False
 
         if strict_names:
-            violations = find_proper_nouns(parsed["vi"], known_names)
-            violations += find_proper_nouns(parsed["en"], known_names)
+            violations = find_proper_nouns(parsed["vi"], known_names, title_windows)
+            violations += find_proper_nouns(parsed["en"], known_names, title_windows)
             if violations:
                 skipped.append((artwork_id, f"proper_noun: {violations[0]}"))
                 return False
@@ -694,7 +1228,11 @@ def generate_visual_queries(
     for row in known_picked:
         title = _text(row.get("title"))
         artwork_id = _text(row.get("artwork_id"))
-        query_vi = _known_item_query_vi(title, translator)
+        query_vi, translation_source = build_known_item_query(
+            title,
+            translator,
+            backend=backend,
+        )
         items.append(
             build_visual_query_item(
                 artwork_id=artwork_id,
@@ -705,6 +1243,7 @@ def generate_visual_queries(
                 meta={
                     "title": title,
                     "department": _text(row.get("department")),
+                    "translation_source": translation_source,
                 },
             )
         )

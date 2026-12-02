@@ -22,16 +22,22 @@ from artrag.eval.build_visual_queries import (
     DEFAULT_VISUAL_COUNT,
     MAX_DESCRIPTION_WORDS,
     assign_splits,
+    build_known_item_query,
     build_known_names,
     build_rewrite_prompt,
     build_shorten_prompt,
     build_visual_query_item,
+    find_leaked_titles,
     find_proper_nouns,
+    find_single_capitalized,
     generate_visual_queries,
+    is_distinctive_title,
+    looks_vietnamese,
     parse_rewrite,
     parse_rewrite_payload,
     proper_noun_candidates,
     sample_by_department,
+    translate_title_with_llm,
 )
 from artrag.llm.base import LLMResult
 from artrag.utils.io import read_jsonl
@@ -566,3 +572,278 @@ def _env_with_api() -> dict[str, str]:
     env = dict(os.environ)
     env.setdefault("ARTRAG_PROFILE", "api")
     return env
+
+
+# ---------------------------------------------------------------------------
+# Regression tests (mutation testing T6.3 — E6) + E2/E3/E4
+# ---------------------------------------------------------------------------
+
+
+def test_max_description_words_la_40():
+    """M20: hằng số ngưỡng độ dài mô tả phải là 40 (đã kiểm chứng với LLM).
+
+    Mutant đổi 40 -> 80 sẽ cho mô tả quá dài lọt qua -> test bắt được bằng
+    cả việc kiểm tra hằng số lẫn hành vi từ chối mô tả 51 từ.
+    """
+    assert MAX_DESCRIPTION_WORDS == 40
+
+    # 51 từ -> phải bị từ chối.
+    too_long = json.dumps(
+        {
+            "vi": " ".join(["từ"] * (MAX_DESCRIPTION_WORDS + 1)),
+            "en": " ".join(["word"] * (MAX_DESCRIPTION_WORDS + 1)),
+        }
+    )
+    assert parse_rewrite(too_long) is None
+
+    # 40 từ -> phải được chấp nhận.
+    ok = json.dumps(
+        {
+            "vi": " ".join(["từ"] * MAX_DESCRIPTION_WORDS),
+            "en": " ".join(["word"] * MAX_DESCRIPTION_WORDS),
+        }
+    )
+    assert parse_rewrite(ok) is not None
+
+
+def test_find_single_capitalized_bat_ten_rieng_mot_tu():
+    """E2: từ đơn viết hoa giữa câu phải bị phát hiện (Christ, Buddha...)."""
+    found = find_single_capitalized("A seated figure of Christ in a dark room")
+    assert "Christ" in found
+
+
+def test_find_single_capitalized_bo_qua_van_ban_tieng_viet():
+    """E2: tiếng Việt viết hoa đầu từ rất phổ biến -> không được báo động giả.
+
+    Quy tắc "từ đơn viết hoa giữa câu" chỉ áp cho **tiếng Anh**; tên riêng
+    trong mô tả tiếng Việt được bắt bằng so khớp với tên đã biết trong KB.
+    """
+    assert find_single_capitalized("Một người đàn ông Christ ngồi trong phòng tối") == []
+    assert find_single_capitalized("Ba nhân vật mặc áo xanh đỏ") == []
+
+
+def test_find_single_capitalized_bo_qua_dau_cau_va_danh_tu_chung():
+    """E2: không được báo động giả với đầu câu và từ viết hoa thường gặp."""
+    assert find_single_capitalized("Christ is seated in a dark room") == []
+    assert find_single_capitalized("A scene in Black and White") == []
+    assert find_single_capitalized("A Mughal painting with fine detail") == []
+
+
+def test_find_proper_nouns_bat_ten_rieng_mot_tu():
+    """E2 (tích hợp): `find_proper_nouns` phải bắt được từ đơn viết hoa."""
+    violations = find_proper_nouns("A seated Buddha figure in a temple", set())
+    assert "Buddha" in violations
+
+
+def test_is_distinctive_title_phan_biet_tieu_de_chung_va_dac_trung():
+    """E3: tiêu đề chung không đặc trưng, tiêu đề đặc trưng thì có."""
+    assert is_distinctive_title("Portrait of a Man") is False
+    assert is_distinctive_title("Landscape") is False
+    assert is_distinctive_title("The Crucifixion") is True
+    assert is_distinctive_title("Seasonal Landscapes") is True
+
+
+def test_find_leaked_titles_bat_ro_tieu_de_viet_thuong():
+    """E3: tiêu đề KB đặc trưng viết **thường** trong mô tả vẫn bị bắt."""
+    kb_titles = ["The Crucifixion", "Seasonal Landscapes", "Portrait of a Man"]
+    assert find_leaked_titles("A view of the crucifixion scene", kb_titles) == [
+        "The Crucifixion"
+    ]
+    assert find_leaked_titles("Seasonal landscapes in spring", kb_titles) == [
+        "Seasonal Landscapes"
+    ]
+    # Tiêu đề chung -> không báo.
+    assert find_leaked_titles("A portrait of a man standing", kb_titles) == []
+
+
+def test_find_proper_nouns_bat_ro_tieu_de_kb():
+    """E3 (tích hợp): `find_proper_nouns` nhận `kb_titles` và bắt rò tiêu đề."""
+    violations = find_proper_nouns(
+        "Seasonal landscapes in spring",
+        set(),
+        kb_titles=["Seasonal Landscapes"],
+    )
+    assert "Seasonal Landscapes" in violations
+
+
+def test_translate_title_with_llm_tra_ban_dich_co_dau():
+    """E4: LLM dịch tiêu đề sang tiếng Việt -> trả về bản dịch có dấu."""
+
+    class _Backend:
+        name = "fake"
+
+        def generate(self, messages, **gen):
+            return LLMResult(
+                text='"Bức tranh "Đồng cỏ mùa thu""',
+                model="fake",
+                backend="fake",
+            )
+
+    result = translate_title_with_llm("Autumn Meadows", _Backend())
+    assert result
+    assert looks_vietnamese(result)
+
+
+def test_translate_title_with_llm_tra_rong_khi_ban_dich_khong_co_dau():
+    """E4: bản dịch không có dấu tiếng Việt -> coi như dịch thất bại."""
+
+    class _Backend:
+        name = "fake"
+
+        def generate(self, messages, **gen):
+            return LLMResult(text="Autumn Meadows", model="fake", backend="fake")
+
+    assert translate_title_with_llm("Autumn Meadows", _Backend()) == ""
+
+
+def test_build_known_item_query_uu_tien_llm():
+    """E4: ưu tiên bản dịch LLM, ghi nguồn dịch vào meta."""
+
+    class _Backend:
+        name = "fake"
+
+        def generate(self, messages, **gen):
+            return LLMResult(text="Đồng cỏ mùa thu", model="fake", backend="fake")
+
+    class _Translator:
+        def en_to_vi(self, text):
+            return "dịch cục bộ"
+
+    query, source = build_known_item_query("Autumn Meadows", _Translator(), backend=_Backend())
+    assert source == "llm"
+    assert query == "Đồng cỏ mùa thu"
+
+
+def test_build_known_item_query_fallback_ve_seq2seq():
+    """E4: LLM lỗi -> dùng bộ dịch cục bộ."""
+
+    class _Backend:
+        name = "fake"
+
+        def generate(self, messages, **gen):
+            raise RuntimeError("mạng lỗi")
+
+    class _Translator:
+        def en_to_vi(self, text):
+            return "Đồng cỏ mùa thu"
+
+    query, source = build_known_item_query("Autumn Meadows", _Translator(), backend=_Backend())
+    assert source == "seq2seq"
+    assert query == "Đồng cỏ mùa thu"
+
+
+def test_build_known_item_query_fallback_ve_nguyen_ban():
+    """E4: cả LLM lẫn bộ dịch cục bộ đều hỏng -> giữ tiêu đề gốc."""
+
+    class _Backend:
+        name = "fake"
+
+        def generate(self, messages, **gen):
+            raise RuntimeError("mạng lỗi")
+
+    class _Translator:
+        def en_to_vi(self, text):
+            raise RuntimeError("lỗi model")
+
+    query, source = build_known_item_query("Autumn Meadows", _Translator(), backend=_Backend())
+    assert source == "original"
+    assert query == "Autumn Meadows"
+
+
+# ---------------------------------------------------------------------------
+# Regression tests (mutation testing T6.3 — vòng 2)
+# ---------------------------------------------------------------------------
+def test_find_single_capitalized_bo_qua_danh_tu_chung_giu_cau():
+    """M25: danh sách từ viết hoa thường gặp giữa câu phải được **bỏ qua**.
+
+    Mutant xoá dòng ``if word.lower() in _ALLOWED_MID_SENTENCE_CAPITALIZED:
+    continue`` làm từ như "Several"/"Various"/"Another" bị báo là tên riêng
+    -> quá nhiều truy vấn bị loại oan.
+    """
+    # Từ nằm trong danh sách cho phép -> không được báo.
+    for word in ("Several", "Various", "Another", "Different", "Many"):
+        text = f"A group of {word} figures in a garden"
+        assert find_single_capitalized(text) == [], (
+            f"{word!r} không được báo là tên riêng"
+        )
+
+
+def test_find_single_capitalized_van_bat_ten_rieng_that():
+    """M25 (đối chiếu): bỏ qua danh sách cho phép không được làm mất tên riêng."""
+    found = find_single_capitalized("A seated Christ figure in a dark room")
+    assert "Christ" in found
+
+
+def test_sample_by_department_lam_tron_quota():
+    """M27: quota theo department phải **làm tròn**, không cắt cụt.
+
+    Mutant đổi ``int(round(share * n_total))`` thành ``int(share * n_total)``
+    làm mỗi department mất tối đa 1 suất -> tổng mẫu không đạt yêu cầu.
+    """
+    rows = _rows(6)
+    # 6 tác phẩm / 3 department, n_total = 6 -> mỗi department 2 suất.
+    chosen = sample_by_department(rows, n_total=6, seed=42)
+    by_dept: dict[str, int] = {}
+    for row in chosen:
+        dept = row.get("department")
+        by_dept[dept] = by_dept.get(dept, 0) + 1
+    assert len(chosen) == 6
+    assert set(by_dept.values()) == {2}, f"chia không đều: {by_dept}"
+
+
+def test_sample_by_department_giu_nguyen_so_luong_khi_lam_tron():
+    """M27 (bổ sung): sau khi làm tròn, tổng quota phải bằng ``n_total``."""
+    rows = _rows(9)
+    for n_total in (5, 7, 11, 13):
+        chosen = sample_by_department(rows, n_total=n_total, seed=42)
+        assert len(chosen) == n_total, f"n_total={n_total} -> {len(chosen)} mẫu"
+
+
+def test_sample_by_department_lam_tron_qua_khong_phai_cat_cut():
+    """M27 (bổ sung): quota phải **làm tròn**, không phải cắt cụt.
+
+    Dữ liệu: A = 20 tác phẩm, B = 3, C = 3 (tổng 26). Với ``n_total = 13``
+    thì ``share * n_total`` của A là 10.0, B và C là 1.5 -> ``round`` cho
+    (9, 2, 2) còn ``int`` cho (11, 1, 1) sau bước cắt/bù.
+
+    Lưu ý: bộ dữ liệu phải **lệch** mạnh, nếu chia đều thì ``round`` và
+    ``int`` cho cùng kết quả -> mutant không bị bắt.
+    """
+    rows = (
+        [{"artwork_id": f"cma-a{i}", "department": "A", "title": f"A{i}"} for i in range(20)]
+        + [{"artwork_id": f"cma-b{i}", "department": "B", "title": f"B{i}"} for i in range(3)]
+        + [{"artwork_id": f"cma-c{i}", "department": "C", "title": f"C{i}"} for i in range(3)]
+    )
+    chosen = sample_by_department(rows, n_total=13, seed=42)
+    by_dept: dict[str, int] = {}
+    for row in chosen:
+        by_dept[row["department"]] = by_dept.get(row["department"], 0) + 1
+    # Với ``round`` -> (A=9, B=2, C=2); với ``int`` -> (A=11, B=1, C=1).
+    assert by_dept.get("A", 0) == 9, f"quota A = {by_dept.get('A')} (phải là 9)"
+    assert by_dept.get("B", 0) == 2, f"quota B = {by_dept.get('B')} (phải là 2)"
+    assert by_dept.get("C", 0) == 2, f"quota C = {by_dept.get('C')} (phải là 2)"
+    assert len(chosen) == 13
+
+
+def test_assign_splits_khong_chi_la_n_dau_theo_thu_tu():
+    """M28: dev **phải được xáo trộn**, không phải N phần tử đầu.
+
+    Mutant xoá ``rng.shuffle(shuffled)`` làm dev luôn là các phần tử đầu
+    tiên -> dev set trùng lặp giữa các seed và không đại diện.
+    """
+    items = [
+        build_visual_query_item(
+            f"cma-{i:03d}", "vi", "en", "visual_rewrite", qid=f"vis-{i:03d}"
+        )
+        for i in range(20)
+    ]
+    out = assign_splits(items, dev_ratio=0.3, seed=42)
+    dev_ids = [item["qid"] for item in out if item["split"] == "dev"]
+    assert len(dev_ids) == 6
+    # Dev không được là 6 phần tử đầu tiên.
+    first_six = [item["qid"] for item in items[:6]]
+    assert dev_ids != first_six
+    # Và dev phải khác nhau giữa hai seed (nếu seed không ảnh hưởng gì).
+    other = assign_splits(items, dev_ratio=0.3, seed=7)
+    other_ids = [item["qid"] for item in other if item["split"] == "dev"]
+    assert dev_ids != other_ids

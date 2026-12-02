@@ -24,6 +24,20 @@ eval:
   visual_out_file: retrieval_visual.jsonl
   # Có dịch tiêu đề sang tiếng Việt cho truy vấn known-item hay không.
   visual_known_item_translate: true
+  # --- T6.2: các nhóm câu hỏi bổ sung (§8.1 B) ---
+  # Số câu cho từng nhóm (tổng cộng 63 + 25 + 20 + 15 + 20 + 10 + 10 = 163).
+  group_counts:
+    answerable_content: 25
+    unanswerable_outside: 20
+    unanswerable_missing_attr: 15
+    noisy_false_premise: 20
+    noisy_near_duplicate: 10
+    noisy_question: 10
+  # Danh sách tác phẩm nổi tiếng ngoài kho CMA (dùng để sinh câu "abstain").
+  famous_outside_path: src/artrag/eval/famous_outside.yaml
+  # Ngưỡng fuzzy tối đa để coi là "còn trong kho" (rapidfuzz ratio).
+  # Tác phẩm ngoài kho phải có điểm < ngưỡng này với mọi tiêu đề trong KB.
+  outside_max_similarity: 90
 
 data:
   cma_type: Painting

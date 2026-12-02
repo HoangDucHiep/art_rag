@@ -1,6 +1,7 @@
 """Kiem tra doi chieu du lieu danh gia T6.2/T6.3 (verify lop 1)."""
 
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 
@@ -201,21 +202,72 @@ vis_dev = sum(1 for r in visual if r["split"] == "dev")
 print(f"Visual dev={vis_dev}/{len(visual)} ({vis_dev / len(visual):.1%})")
 
 # --- Ten rieng trong mo ta thoi gian ---
-from artrag.eval.build_visual_queries import build_known_names, find_proper_nouns
+from artrag.eval.build_visual_queries import (
+    build_distinctive_title_phrases,
+    build_known_names,
+    find_proper_nouns,
+)
 
 known_names = build_known_names(artworks)
+title_phrases = build_distinctive_title_phrases(kb_titles)
 leaks = []
 for row in visual:
     if row["source"] != "visual_rewrite":
         continue
-    violations = find_proper_nouns(row["query_vi"], known_names)
-    violations += find_proper_nouns(row["query_en"], known_names)
+    violations = find_proper_nouns(row["query_vi"], known_names, title_phrases)
+    violations += find_proper_nouns(row["query_en"], known_names, title_phrases)
     for phrase in violations:
         leaks.append(f"{row['qid']}: {phrase!r}")
 print(f"\nTen rieng con sot trong mo ta: {len(leaks)}")
 for leak in leaks[:10]:
     print(f"  {leak}")
 check(len(leaks) == 0, f"Con {len(leaks)} lan sot ten rieng")
+
+# --- Mo ta thoi gian khong chua ten rieng 1 tu (Christ, Buddha...) ---
+from artrag.eval.build_visual_queries import find_single_capitalized
+
+single_leaks = []
+for row in visual:
+    if row["source"] != "visual_rewrite":
+        continue
+    single_leaks += find_single_capitalized(row["query_en"])
+print(f"Ten rieng 1 tu trong mo ta EN: {len(single_leaks)}")
+for leak in single_leaks[:10]:
+    print(f"  {leak}")
+check(len(single_leaks) == 0, f"Con {len(single_leaks)} ten rieng 1 tu")
+
+# --- Truy van known-item da duoc dich sang tieng Viet ---
+#: Ty le toi da cho phep: mot so tieu de **ten rieng** ("Adeline Ravoux")
+#: khong co ban dich tieng Viet hop le -> giu nguyen la dung.
+MAX_UNTRANSLATED_RATIO = 0.05
+no_vi = [
+    r["qid"]
+    for r in visual
+    if r["source"] == "known_item"
+    and not re.search(r"[À-ỹĐđ]", r["query_vi"])
+    and r["meta"].get("translation_source") != "original"
+]
+print(f"Truy van known-item CHUA duoc dich (khong phai ten rieng): {len(no_vi)}")
+for qid in no_vi[:10]:
+    print(f"  {qid}")
+check(len(no_vi) == 0, f"{len(no_vi)} truy van known-item chua duoc dich sang tieng Viet")
+
+original = [
+    r for r in visual
+    if r["source"] == "known_item"
+    and r["meta"].get("translation_source") == "original"
+]
+known_items = [r for r in visual if r["source"] == "known_item"]
+ratio_untranslated = len(original) / max(1, len(known_items))
+print(
+    f"Truy van known-item giu nguyen (ten rieng khong dich duoc): "
+    f"{len(original)}/{len(known_items)} ({ratio_untranslated:.1%})"
+)
+check(
+    ratio_untranslated <= MAX_UNTRANSLATED_RATIO,
+    f"Ty le truy van known-item khong dich ({ratio_untranslated:.1%}) > "
+    f"{MAX_UNTRANSLATED_RATIO:.0%}",
+)
 
 print("\n" + "=" * 60)
 if errors:

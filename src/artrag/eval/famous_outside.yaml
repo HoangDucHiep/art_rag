@@ -1,0 +1,178 @@
+# Danh sách tác phẩm nổi tiếng KHÔNG thuộc kho Cleveland Museum of Art.
+#
+# Dùng cho nhóm "Không có đáp án, ngoài kho" của `eval/qa.jsonl` (T6.2,
+# SYSTEM_DESIGN §8.1 B): câu hỏi về các tác phẩm này bắt buộc hệ thống
+# **từ chối trả lời** (`expected_behavior = "abstain"`), vì KB không có dữ liệu.
+#
+# Mỗi mục gồm:
+#   - `title_en` / `title_vi`: tên tác phẩm (tiếng Anh gốc + bản dịch tiếng Việt).
+#   - `artist_en` / `artist_vi`: tác giả.
+#   - `year`: năm sáng tác.
+#
+# Ràng buộc bắt buộc: với **mọi** tiêu đề trong KB, điểm fuzzy
+# `rapidfuzz.fuzz.ratio(normalize_text(title_en), normalize_text(kb_title))`
+# phải **< 90** (xem `eval.outside_max_similarity`). Module
+# `artrag.eval.build_questions` kiểm tra điều này khi sinh và **ném lỗi** nếu
+# vi phạm -> không thể âm thầm sinh câu "ngoài kho" cho một tác phẩm thực ra
+# đang có trong kho.
+#
+# Lưu ý khi thêm mục mới: chạy lại
+# `uv run python -m artrag.eval.build_questions --only unanswerable --check-outside`
+# để xác nhận không vi phạm ngưỡng.
+
+items:
+  - title_en: "Mona Lisa"
+    title_vi: "Bức chân dung Mona Lisa"
+    artist_en: "Leonardo da Vinci"
+    artist_vi: "Leonardo da Vinci"
+    year: 1503
+
+  - title_en: "The Starry Night"
+    title_vi: "Chiêm tinh tinh"
+    artist_en: "Vincent van Gogh"
+    artist_vi: "Vincent van Gogh"
+    year: 1889
+
+  - title_en: "The Scream"
+    title_vi: "Tiếng thét"
+    artist_en: "Edvard Munch"
+    artist_vi: "Edvard Munch"
+    year: 1893
+
+  - title_en: "Guernica"
+    title_vi: "Guernica"
+    artist_en: "Pablo Picasso"
+    artist_vi: "Pablo Picasso"
+    year: 1937
+
+  - title_en: "Girl with a Pearl Earring"
+    title_vi: "Thiếu nữ đeo hoa tai ngọc trai"
+    artist_en: "Johannes Vermeer"
+    artist_vi: "Johannes Vermeer"
+    year: 1665
+
+  - title_en: "The Thinker"
+    title_vi: "Bộ tư tưởng"
+    artist_en: "Auguste Rodin"
+    artist_vi: "Auguste Rodin"
+    year: 1904
+
+  - title_en: "The Kiss"
+    title_vi: "Nụ hôn"
+    artist_en: "Gustav Klimt"
+    artist_vi: "Gustav Klimt"
+    year: 1908
+
+  - title_en: "Sunflowers"
+    title_vi: "Hoa hướng dương"
+    artist_en: "Vincent van Gogh"
+    artist_vi: "Vincent van Gogh"
+    year: 1888
+
+  - title_en: "The Creation of Adam"
+    title_vi: "Sự tạo dựng của Adam"
+    artist_en: "Michelangelo"
+    artist_vi: "Michelangelo"
+    year: 1512
+
+  - title_en: "American Gothic"
+    title_vi: "American Gothic"
+    artist_en: "Grant Wood"
+    artist_vi: "Grant Wood"
+    year: 1930
+
+  - title_en: "The Last Supper"
+    title_vi: "Bữa tiệc Thánh Thể"
+    artist_en: "Leonardo da Vinci"
+    artist_vi: "Leonardo da Vinci"
+    year: 1498
+
+  - title_en: "Water Lilies"
+    title_vi: "Hoa khuêu"
+    artist_en: "Claude Monet"
+    artist_vi: "Claude Monet"
+    year: 1916
+
+  - title_en: "The Dance"
+    title_vi: "Điệu vũ"
+    artist_en: "Henri Matisse"
+    artist_vi: "Henri Matisse"
+    year: 1910
+
+  - title_en: "Les Demoiselles d'Avignon"
+    title_vi: "Các thiếu nữ Avinhon"
+    artist_en: "Pablo Picasso"
+    artist_vi: "Pablo Picasso"
+    year: 1907
+
+  - title_en: "A Sunday Afternoon on the Island of La Grande Jatte"
+    title_vi: "Chiều Chủ Nhật trên đảo La Grande Jatte"
+    artist_en: "Georges Seurat"
+    artist_vi: "Georges Seurat"
+    year: 1884
+
+  - title_en: "The Death of Marat"
+    title_vi: "Cái chết của Marat"
+    artist_en: "Jacques-Louis David"
+    artist_vi: "Jacques-Louis David"
+    year: 1793
+
+  - title_en: "The Raft of the Medusa"
+    title_vi: "Cái bè của Medusa"
+    artist_en: "Théodore Géricault"
+    artist_vi: "Théodore Géricault"
+    year: 1819
+
+  - title_en: "Liberty Leading the People"
+    title_vi: "Nữ thần Tự do dẫn dân"
+    artist_en: "Eugène Delacroix"
+    artist_vi: "Eugène Delacroix"
+    year: 1830
+
+  - title_en: "The Birth of Venus"
+    title_vi: "Sự ra đời của thần nữ Venus"
+    artist_en: "Sandro Botticelli"
+    artist_vi: "Sandro Botticelli"
+    year: 1485
+
+  - title_en: "Nighthawks"
+    title_vi: "Nighthawks"
+    artist_en: "Edward Hopper"
+    artist_vi: "Edward Hopper"
+    year: 1942
+
+  - title_en: "The Great Wave off Kanagawa"
+    title_vi: "Đợt sóng lớn ngoài Kanagawa"
+    artist_en: "Katsushika Hokusai"
+    artist_vi: "Katsushika Hokusai"
+    year: 1831
+
+  - title_en: "Composition 8"
+    title_vi: "Bố cục số 8"
+    artist_en: "Wassily Kandinsky"
+    artist_vi: "Wassily Kandinsky"
+    year: 1923
+
+  - title_en: "Les Misérables"
+    title_vi: "Những kẻ cầu hôn"
+    artist_en: "Gustave Courbet"
+    artist_vi: "Gustave Courbet"
+    year: 1850
+
+  - title_en: "The Card Players"
+    title_vi: "Những người chơi bài"
+    artist_en: "Paul Cézanne"
+    artist_vi: "Paul Cézanne"
+    year: 1890
+
+  - title_en: "Portrait of Madame X"
+    title_vi: "Chân dung bà X"
+    artist_en: "John Singer Sargent"
+    artist_vi: "John Singer Sargent"
+    year: 1884
+
+  - title_en: "Em Thúy"
+    title_vi: "Em Thúy"
+    artist_en: "Trương Thị Nở"
+    artist_vi: "Trương Thị Nở"
+    year: 1943

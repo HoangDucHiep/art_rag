@@ -326,14 +326,28 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 - **Kết quả verify lớp 1**: CLI sinh 63 câu (ARTIST/DATE/LOCATION/PROVENANCE/MEDIUM/CULTURE/ARTIST_BIO × 9; dev=19, test=44); `uv run pytest -q` → **941 passed**.
 - **Verify lớp 2 (subagent độc lập)**: audit **ĐẠT** — schema đúng 10 khoá 63/63; **gold khớp KB 63/63** (đối chiếu parquet thật); LOCATION on-view 9/9; PROVENANCE 9/9; `classify_qtype` đúng 63/63; `extract_quoted_title` đúng 63/63; tất định theo seed (cùng seed → md5 giống, seed khác → khác); 0 tiêu đề mơ hồ; CLI đầy đủ flag, không side-effect. Mutation testing **20 mutant: 15 KILLED sẵn + 5 SURVIVED** → đã bổ sung 9 test regression (bắt M02/M09/M11/M13/M19) và chạy lại: **20/20 KILLED**.
 
-### [ ] T6.2 Câu hỏi không có đáp án và câu gây nhiễu
+### [x] T6.2 Câu hỏi không có đáp án và câu gây nhiễu
 - **Files**: `build_questions.py` (thêm), `src/artrag/eval/famous_outside.yaml`.
 - **Verify**: chạy đầy đủ → ≥150 câu; in 2 ví dụ mỗi subtype; danh sách ngoài kho đã được fuzzy check, không có tiêu đề nào khớp ≥90.
-
+- **Kết quả (2026-12-02)**: `eval/qa.jsonl` có **163 câu** chia làm **7 nhóm** theo §8.1 B — `answerable_title` 63 (7 QType × 9), `answerable_content` 25 (mô tả thị giác lấy từ T6.3), `unanswerable_outside` 20 (tác phẩm ngoài kho), `unanswerable_missing_attr` 15, `noisy_false_premise` 20, `noisy_near_duplicate` 10, `noisy_question` 10. Split dev/test = 49/114 (30/70), **mỗi nhóm đều có cả dev lẫn test**. Schema giữ nguyên 10 khoá; `qid` theo nhóm: `ans-`, `cnt-`, `out-`, `mis-`, `pre-`, `sim-`, `noi-`.
+- **Mở rộng T6.2**: `src/artrag/eval/famous_outside.yaml` (26 tác phẩm nổi tiếng ngoài CMA, EN + VI) — điểm fuzzy cao nhất với KB là **76.2** (`Sunflowers` <-> `Ink Flowers`) < ngưỡng 90. Thêm `assign_splits_by_group` (phân tầng theo **nhóm** thay vì theo subtype) để mỗi nhóm đều có dev lẫn test.
+- **Sửa sau audit độc lập (lớp 2)**:
+  - Lỗi chính tả `"năm" -> "namm"` phá QType `DATE` -> `GENERAL` (CLI exit 1 với 9/25 seed). Đã bỏ khỏi `NOISE_TYPOS` và thêm `apply_noise_preserving_qtype` (thử lần lượt các biến thể nhiễu, giữ biến thể đầu tiên còn đúng QType).
+  - Lỗi chính tả không được áp vào phần tiêu đề trong ngoặc kép (sẽ hỏng `extract_quoted_title` -> truy xuất nhầm tác phẩm).
+  - Tiêu đề dài hơn 120 ký tự (giới hạn regex trích của pipeline) hoặc chứa ngoặc kép bị loại khỏi mọi nhóm sinh theo tiêu đề (`MAX_EXTRACTABLE_TITLE_CHARS`).
+  - `prev_owner` rác (ngoặc không cân, ký tự CJK, "sold to CMA") không làm gold `PROVENANCE` (`_is_clean_provenance`).
+- **Lỗi thật phát hiện qua mutation testing vòng 2**: `apply_noise` sửa lỗi chính tả trong biến `tail` nhưng **không ghép lại vào `noisy`** -> lỗi chính tả **không bao giờ** được áp (nhóm "câu nhiễu" chỉ có câu nhiễu, không có lỗi chính tả). Đã sửa (`noisy = head + sep + tail.replace(...)`). Kèm lỗi lệch 1 ký tự trong `_split_quoted_segment` (dấu ngoặc kép đóng rơi vào `tail` -> lỗi chính tả có thể chèn ngay sau tiêu đề). Cả `eval/qa.jsonl` đã **sinh lại** sau khi sửa.
+- **Verify lớp 1**: `uv run python -m artrag.eval.build_questions --only all --seed 42 --with-content` → 163 câu, 7 nhóm, dev=49/test=114; `uv run python scripts/audit_t62.py` → **PASS** (đối chiếu gold với `artworks.parquet`/`artists.parquet`, phân tầng split, fuzzy ngoài kho, `classify_qtype`, `extract_quoted_title`); `uv run pytest -q` → **1048 passed**.
+- **Verify lớp 2 (subagent độc lập)**: audit phát hiện 7 lỗi (E1–E7) → đã sửa hết. Mutation testing **vòng 1: 30 mutant → chỉ 12/30 KILLED (40%)** (16 mutant sống, 2 lỗi pattern) → đã bổ sung **18 test regression** + sửa 2 lỗi thật trong `apply_noise`/`_split_quoted_segment` → **vòng 2: 32 mutant → 32/32 KILLED (100%)**.
 ### [x] T6.3 Truy vấn thị giác (LLM rewrite, có cache) (§8.1 A)
 - **Files**: `src/artrag/eval/build_visual_queries.py`.
 - **Verify**: `--limit 10` → in 10 cặp (description rút gọn → query VI/EN); kiểm tra không có tên riêng (regex các chữ viết hoa liên tiếp); sau đó chạy đầy đủ khoảng 250 câu.
 - **Kết quả (2026-12-02)**: `eval/retrieval_visual.jsonl` có **250** truy vấn (200 `visual_rewrite` + 50 `known_item`), split dev/test = 75/175 (30/70). Mô tả thị giác VI+EN được LLM (Groq `qwen/qwen3.8-27b`) viết lại, cache riêng `data/cache/eval_visual`. Kiểm tra tên riêng dùng `find_proper_nouns` (cụm chữ hoa liên tiếp + so khớp phân biệt hoa thường với `title`/`artist_name` trong KB) → **0** vi phạm còn lại. LLM hay viết mô tả >40 từ nên có bước gọi thứ hai yêu cầu rút gọn; tác phẩm bị loại (18 do còn tên riêng, 5 do quá dài) được bù lại từ mẫu dự phòng.
+- **Sửa sau audit độc lập (lớp 2)**:
+  - **Tên riêng một từ** (Christ, Buddha, Shiva…) nằm giữa câu bị bỏ lọt (regex cũ chỉ bắt cụm ≥2 từ). Thêm `find_single_capitalized`. Quy tắc này **chỉ áp cho tiếng Anh** — tiếng Việt viết hoa đầu từ rất phổ biến ("Một người") nên sẽ báo động giả hàng loạt; tên riêng trong mô tả tiếng Việt vẫn bị bắt bằng so khớp với tên đã biết trong KB.
+  - **Rò tiêu đề tác phẩm** (viết thường): "seasonal landscapes" trong mô tả khớp tiêu đề KB "Seasonal Landscapes". Thêm `is_distinctive_title` + `build_distinctive_title_phrases` (so khớp **cụm đầy đủ**, không phải cửa sổ 2 từ — cửa sổ 2 từ báo động giả với "a young man" vs "Portrait of a Young Man").
+  - **Dịch known-item**: model `seq2seq` cục bộ dịch kém tiêu đề dài (14/50 còn nguyên tiếng Anh, 19/50 dịch nửa). Chuyển sang dịch bằng **LLM (Groq)** trước, fallback `seq2seq`, cuối cùng giữ tiêu đề gốc; nguồn dịch ghi trong `meta.translation_source`. Kết quả: **49/50** dịch bằng LLM, 1 giữ nguyên (tên riêng "Adeline Ravoux" không có bản dịch).
+- **Kết quả sau sửa**: `eval/retrieval_visual.jsonl` — 250 truy vấn, **0** tên riêng còn sót, **0** rò tiêu đề, dev/test 75/175; `uv run python scripts/audit_t62.py` → **PASS**.
 
 ### [ ] T6.4 Metric (§8.2)
 - **Files**: `src/artrag/eval/metrics.py`, `tests/test_metrics.py`.
