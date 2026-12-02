@@ -41,6 +41,7 @@ from artrag.eval.build_visual_queries import (
 )
 from artrag.llm.base import LLMResult
 from artrag.utils.io import read_jsonl
+from artrag.utils.text import normalize_text
 
 # ---------------------------------------------------------------------------
 # Dữ liệu giả
@@ -99,10 +100,11 @@ class FakeBackend:
             index = min(len(self.calls) - 1, len(self.payloads) - 1)
             text = self.payloads[index]
         else:
+            call_number = len(self.calls)
             text = json.dumps(
                 {
-                    "vi": "Một người đàn ông mặc áo trắng đứng giữa vườn, trời xanh.",
-                    "en": "A man in a white robe stands in a garden under a blue sky.",
+                    "vi": f"Một người đàn ông mặc áo trắng đứng giữa vườn số {call_number}, trời xanh.",
+                    "en": f"A man in a white robe stands in garden scene {call_number} under a blue sky.",
                 }
             )
         return LLMResult(text=text, model="fake-model", backend="fake")
@@ -347,6 +349,63 @@ def test_generate_visual_queries_tao_item_dung_schema():
         assert item["split"] in ("dev", "test")
 
 
+def test_generate_visual_queries_bo_trung_lap_va_bu_tu_mau_du_phong():
+    duplicate = json.dumps({"vi": "Một người đứng bên cửa.", "en": "A person stands by a door."})
+    backup = json.dumps({"vi": "Một người ngồi cạnh bàn.", "en": "A person sits beside a table."})
+    backend = FakeBackend([duplicate, duplicate, backup])
+    rows = [
+        _row(f"cma-{index}", title=f"Scene {index}", department="American Painting")
+        for index in range(5)
+    ]
+    selected_ids = {
+        row["artwork_id"] for row in sample_by_department(rows, n_total=2, seed=42)
+    }
+
+    items, skipped = generate_visual_queries(
+        rows, backend=backend, visual_count=2, known_item_count=0, seed=42
+    )
+
+    assert len(items) == 2
+    assert any(reason == "duplicate_query" for _aid, reason in skipped)
+    assert len({normalize_text(item["query_vi"]) for item in items}) == 2
+    assert len({normalize_text(item["query_en"]) for item in items}) == 2
+    assert any(item["gold_artwork_ids"][0] not in selected_ids for item in items)
+
+
+def test_generate_visual_queries_known_items_skip_duplicate_titles_and_translations(
+    monkeypatch,
+):
+    import artrag.eval.build_visual_queries as module
+
+    rows = [
+        _row("cma-1", title="Shared title"),
+        _row("cma-2", title=" shared   title "),
+        _row("cma-3", title="Unique title one"),
+        _row("cma-4", title="Unique title two"),
+        _row("cma-5", title="Unique title three"),
+    ]
+    translations = {
+        "Unique title one": "Tựa đề chung",
+        "Unique title two": "Tựa đề chung",
+        "Unique title three": "Tựa đề thứ ba",
+    }
+    monkeypatch.setattr(
+        module,
+        "build_known_item_query",
+        lambda title, translator, backend=None: (translations[title], "llm"),
+    )
+
+    items, skipped = generate_visual_queries(
+        rows, backend=FakeBackend(), visual_count=0, known_item_count=2, seed=42
+    )
+
+    assert len(items) == 2
+    assert all(item["meta"]["title"] not in {"Shared title", " shared   title "} for item in items)
+    assert len({normalize_text(item["query_vi"]) for item in items}) == 2
+    assert len({normalize_text(item["query_en"]) for item in items}) == 2
+    assert any(reason == "duplicate_query" for _aid, reason in skipped)
+
+
 def test_generate_visual_queries_bo_quan_co_ten_rieng():
     payload = json.dumps(
         {
@@ -404,9 +463,11 @@ def test_generate_visual_queries_rut_gon_khi_qua_dai():
     long_text = " ".join(["từ"] * (MAX_DESCRIPTION_WORDS + 10))
     too_long = json.dumps({"vi": long_text, "en": long_text})
     ok = json.dumps({"vi": "Ngắn gọn.", "en": "Short."})
+    ok2 = json.dumps({"vi": "Đứng cạnh một cánh cửa.", "en": "Standing beside a doorway."})
+    ok3 = json.dumps({"vi": "Ngồi cạnh một chiếc bàn.", "en": "Sitting beside a table."})
     # 3 department x 1 tác phẩm = 3 tác phẩm, mỗi tác phẩm 2 call:
     # call 1 (viết lại) quá dài -> call 2 (rút gọn) OK.
-    backend = FakeBackend([too_long, ok])
+    backend = FakeBackend([too_long, ok, ok2, ok3])
     items, skipped = generate_visual_queries(
         _rows(1),
         backend=backend,

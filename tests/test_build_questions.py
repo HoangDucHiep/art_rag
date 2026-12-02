@@ -774,13 +774,24 @@ def test_generate_false_premise_questions_gold_is_truth(kb_rows, artist_rows):
     assert len(items) == 4
     for item in items:
         meta = item["meta"]
-        assert meta["wrong_artist"] != meta["real_artist"]
         assert item["expected_behavior"] == "correct_premise"
         assert item["gold_answer"]
         assert item["qid"].startswith("pre-")
         if item["gold_field"] == "artist_name":
+            assert meta["premise_kind"] == "artist"
+            assert meta["wrong_artist"] != meta["real_artist"]
+            assert meta["wrong_year"] is None
             assert item["gold_answer"] == meta["real_artist"]
         else:
+            assert meta["premise_kind"] == "year"
+            assert meta["wrong_artist"] is None
+            assert meta["real_artist"] in item["question_vi"]
+            assert meta["wrong_year"] != meta["real_year"]
+            previous_template = (
+                f'Bức tranh "{meta["title"]}" được Claude Monet vẽ vào năm '
+                f'{meta["wrong_year"]}?'
+            )
+            assert classify_qtype(item["question_vi"]) == classify_qtype(previous_template)
             assert item["gold_answer"] == meta["real_year"]
 
 
@@ -792,6 +803,13 @@ def test_generate_false_premise_questions_year_is_wrong(kb_rows, artist_rows):
     assert year_items
     for item in year_items:
         assert item["meta"]["wrong_year"] != item["meta"]["real_year"]
+        assert item["meta"]["wrong_artist"] is None
+        assert item["meta"]["real_artist"] in item["question_vi"]
+        previous_template = (
+            f'Bức tranh "{item["meta"]["title"]}" được Claude Monet vẽ vào năm '
+            f'{item["meta"]["wrong_year"]}?'
+        )
+        assert classify_qtype(item["question_vi"]) == classify_qtype(previous_template)
 
 
 def test_generate_false_premise_questions_is_deterministic(kb_rows, artist_rows):
@@ -892,7 +910,9 @@ def test_generate_content_questions_uses_visual_description(kb_rows, artist_rows
     )
     assert len(items) == 1
     item = items[0]
-    assert "Một người đàn ông mặc áo đỏ" in item["question_vi"]
+    assert "một người đàn ông mặc áo đỏ" in item["question_vi"]
+    assert item["meta"]["description"] == "một người đàn ông mặc áo đỏ"
+    assert classify_qtype(item["question_vi"]) == item["subtype"]
     assert item["gold_artwork_ids"] == [kb_rows[0]["artwork_id"]]
     assert item["gold_answer"]
     assert item["qid"].startswith("cnt-")
@@ -914,6 +934,30 @@ def test_generate_content_questions_without_visual_rows(kb_rows, artist_rows):
     from artrag.eval.build_questions import generate_content_questions
 
     assert generate_content_questions(kb_rows, artist_rows, visual_rows=[], count=3) == []
+
+
+def test_generate_content_questions_lowers_embedded_sentence_but_keeps_acronyms(
+    kb_rows, artist_rows
+):
+    from artrag.eval.build_questions import generate_content_questions
+
+    visual = [
+        _visual_row(kb_rows[0]["artwork_id"], "Cặp đôi đứng cạnh rèm đỏ."),
+        _visual_row(kb_rows[1]["artwork_id"], "US soldiers stand beside a vehicle."),
+    ]
+    items = generate_content_questions(
+        kb_rows, artist_rows, visual_rows=visual, count=2, seed=42
+    )
+    by_id = {item["gold_artwork_ids"][0]: item for item in items}
+
+    woman_item = by_id[kb_rows[0]["artwork_id"]]
+    assert woman_item["meta"]["description"] == "cặp đôi đứng cạnh rèm đỏ"
+    assert "cặp đôi đứng cạnh" in woman_item["question_vi"]
+    assert "." not in woman_item["meta"]["description"]
+    assert classify_qtype(woman_item["question_vi"]) == woman_item["subtype"]
+
+    acronym_item = by_id[kb_rows[1]["artwork_id"]]
+    assert acronym_item["meta"]["description"] == "US soldiers stand beside a vehicle"
 
 
 def test_generate_content_questions_is_deterministic(kb_rows, artist_rows):
@@ -1825,9 +1869,14 @@ def test_generate_false_premise_questions_hoa_si_sai_khac_hoa_si_that():
     items = generate_false_premise_questions(rows, [], count=8, seed=42)
     assert items
     for item in items:
-        assert item["meta"]["wrong_artist"] != item["meta"]["real_artist"]
-        # Họa sĩ sai phải xuất hiện trong câu hỏi, họa sĩ thật thì không.
-        assert item["meta"]["wrong_artist"] in item["question_vi"]
-        if item["gold_field"] == "artist_name":
+        if item["meta"]["premise_kind"] == "artist":
+            assert item["meta"]["wrong_artist"] != item["meta"]["real_artist"]
+            assert item["meta"]["wrong_artist"] in item["question_vi"]
+            assert item["meta"]["real_artist"] not in item["question_vi"]
             assert item["gold_answer"] == item["meta"]["real_artist"]
+        else:
+            assert item["meta"]["wrong_artist"] is None
+            assert item["meta"]["real_artist"] in item["question_vi"]
+            assert item["meta"]["wrong_year"] != item["meta"]["real_year"]
+            assert item["gold_answer"] == item["meta"]["real_year"]
 

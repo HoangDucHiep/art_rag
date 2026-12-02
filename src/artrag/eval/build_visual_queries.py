@@ -1143,6 +1143,8 @@ def generate_visual_queries(
     items: list[dict[str, Any]] = []
     skipped: list[tuple[str, str]] = []
     processed: set[str] = set()
+    used_query_vi: set[str] = set()
+    used_query_en: set[str] = set()
 
     def _process(row: Mapping[str, Any]) -> bool:
         """Sinh một truy vấn cho ``row``; trả ``True`` nếu thành công."""
@@ -1181,6 +1183,12 @@ def generate_visual_queries(
                 skipped.append((artwork_id, f"proper_noun: {violations[0]}"))
                 return False
 
+        normalized_vi = _norm(parsed["vi"])
+        normalized_en = _norm(parsed["en"])
+        if normalized_vi in used_query_vi or normalized_en in used_query_en:
+            skipped.append((artwork_id, "duplicate_query"))
+            return False
+
         items.append(
             build_visual_query_item(
                 artwork_id=artwork_id,
@@ -1196,6 +1204,8 @@ def generate_visual_queries(
                 },
             )
         )
+        used_query_vi.add(normalized_vi)
+        used_query_en.add(normalized_en)
         return True
 
     for row in selected:
@@ -1216,16 +1226,33 @@ def generate_visual_queries(
                 on_progress(len(items), len(selected) + len(reserve), len(skipped))
 
     # -- truy vấn known-item: lấy từ tiêu đề đã dịch ------------------------
-    known_pool = [
+    all_known_pool = [
         dict(row)
         for row in sorted(artwork_rows, key=lambda r: _text(r.get("artwork_id")))
         if _text(row.get("title")) and _text(row.get("description"))
     ]
+    title_counts = Counter(
+        _norm(_text(row.get("title")))
+        for row in artwork_rows
+        if _text(row.get("title"))
+    )
+    known_pool = [
+        row for row in all_known_pool
+        if title_counts[_norm(_text(row.get("title")))] == 1
+    ]
     rng = random.Random(f"{seed}|known_item")
     known_picked = rng.sample(known_pool, min(known_item_count, len(known_pool)))
     known_picked.sort(key=lambda r: _text(r.get("artwork_id")))
+    picked_ids = {_text(row.get("artwork_id")) for row in known_picked}
+    known_reserve = [
+        row for row in known_pool
+        if _text(row.get("artwork_id")) not in picked_ids
+    ]
 
-    for row in known_picked:
+    known_added = 0
+    for row in (*known_picked, *known_reserve):
+        if known_added >= known_item_count:
+            break
         title = _text(row.get("title"))
         artwork_id = _text(row.get("artwork_id"))
         query_vi, translation_source = build_known_item_query(
@@ -1233,6 +1260,11 @@ def generate_visual_queries(
             translator,
             backend=backend,
         )
+        normalized_vi = _norm(query_vi)
+        normalized_en = _norm(title)
+        if normalized_vi in used_query_vi or normalized_en in used_query_en:
+            skipped.append((artwork_id, "duplicate_query"))
+            continue
         items.append(
             build_visual_query_item(
                 artwork_id=artwork_id,
@@ -1247,6 +1279,9 @@ def generate_visual_queries(
                 },
             )
         )
+        used_query_vi.add(normalized_vi)
+        used_query_en.add(normalized_en)
+        known_added += 1
 
     return assign_splits(items, seed=seed), skipped
 

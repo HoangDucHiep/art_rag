@@ -106,10 +106,22 @@ for row in qa:
             row["gold_answer"] == meta["real_year"],
             f"{row['qid']}: gold year != that",
         )
-    check(
-        meta["wrong_artist"] != meta["real_artist"],
-        f"{row['qid']}: hoa sai bang hoa that",
-    )
+    if meta.get("premise_kind") == "artist":
+        check(row["gold_field"] == "artist_name", f"{row['qid']}: premise artist sai gold_field")
+        check(
+            meta["wrong_artist"] != meta["real_artist"],
+            f"{row['qid']}: hoa sai bang hoa that",
+        )
+        check(meta["wrong_year"] is None, f"{row['qid']}: premise artist co wrong_year")
+    elif meta.get("premise_kind") == "year":
+        check(row["gold_field"] == "date_begin", f"{row['qid']}: premise year sai gold_field")
+        check(meta["wrong_artist"] is None, f"{row['qid']}: premise year co wrong_artist")
+        check(
+            meta["wrong_year"] != meta["real_year"],
+            f"{row['qid']}: wrong_year khong sai khac real_year",
+        )
+    else:
+        check(False, f"{row['qid']}: thieu premise_kind")
 
 # --- Near duplicate: 2 gold ids ---
 for row in qa:
@@ -192,6 +204,13 @@ for row in visual:
     check(row["gold_artwork_ids"][0] in by_id, f"{row['qid']}: gold id khong co trong KB")
     check(bool(row["query_vi"].strip()), f"{row['qid']}: query_vi rong")
     check(bool(row["query_en"].strip()), f"{row['qid']}: query_en rong")
+
+for field in ("query_vi", "query_en"):
+    normalized = [normalize_text(row[field]) for row in visual]
+    check(
+        len(normalized) == len(set(normalized)),
+        f"visual co query {field} trung lap sau normalize_text",
+    )
 
 by_source = Counter(r["source"] for r in visual)
 print(f"\nVisual theo source: {dict(by_source)}")

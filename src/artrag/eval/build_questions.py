@@ -236,7 +236,7 @@ MISSING_ATTRIBUTE_TEMPLATES: tuple[str, ...] = (
 #: Template câu hỏi tiền đề sai (gán sai họa sĩ/năm -> phải sửa tiền đề).
 FALSE_PREMISE_TEMPLATES: tuple[str, ...] = (
     'Vì sao {wrong_artist} vẽ bức tranh "{title}"?',
-    'Bức tranh "{title}" được {wrong_artist} vẽ vào năm {wrong_year}?',
+    'Bức tranh "{title}" của {real_artist} được vẽ vào năm {wrong_year}?',
 )
 
 #: Họa sĩ nổi tiếng dùng làm "họa sĩ sai" khi KB chỉ chứa một họa sĩ
@@ -932,15 +932,21 @@ def generate_false_premise_questions(
             question = template.format(wrong_artist=wrong_artist, title=title)
             gold = real_artist
             gold_field = "artist_name"
+            premise_kind = "artist"
+            item_wrong_artist = wrong_artist
+            item_wrong_year = None
         else:
             template = FALSE_PREMISE_TEMPLATES[1]
             question = template.format(
-                wrong_artist=wrong_artist,
+                real_artist=real_artist,
                 title=title,
                 wrong_year=wrong_year or "1850",
             )
             gold = real_year
             gold_field = "date_begin"
+            premise_kind = "year"
+            item_wrong_artist = None
+            item_wrong_year = wrong_year
 
         items.append(
             _group_item(
@@ -954,9 +960,10 @@ def generate_false_premise_questions(
                 meta={
                     "title": title,
                     "real_artist": real_artist,
-                    "wrong_artist": wrong_artist,
+                    "premise_kind": premise_kind,
+                    "wrong_artist": item_wrong_artist,
                     "real_year": real_year,
-                    "wrong_year": wrong_year,
+                    "wrong_year": item_wrong_year,
                     "template": template,
                     "reason": "false_premise",
                 },
@@ -1257,7 +1264,10 @@ def _clean_description(text: str) -> str:
     cleaned = _text(text).strip()
     cleaned = cleaned.rstrip(".!?;:, ")
     cleaned = re.sub(r"(?<=[a-zA-ZÀ-ỹ])\.\s+", ", ", cleaned)
-    return re.sub(r"\s+", " ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    if len(cleaned) > 1 and cleaned[0].isupper() and cleaned[1].islower():
+        cleaned = cleaned[0].lower() + cleaned[1:]
+    return cleaned
 
 
 def generate_content_questions(
