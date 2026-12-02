@@ -349,22 +349,26 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
   - **Dịch known-item**: model `seq2seq` cục bộ dịch kém tiêu đề dài (14/50 còn nguyên tiếng Anh, 19/50 dịch nửa). Chuyển sang dịch bằng **LLM (Groq)** trước, fallback `seq2seq`, cuối cùng giữ tiêu đề gốc; nguồn dịch ghi trong `meta.translation_source`. Kết quả: **49/50** dịch bằng LLM, 1 giữ nguyên (tên riêng "Adeline Ravoux" không có bản dịch).
 - **Kết quả sau sửa**: `eval/retrieval_visual.jsonl` — 250 truy vấn, **0** tên riêng còn sót, **0** rò tiêu đề, dev/test 75/175; `uv run python scripts/audit_t62.py` → **PASS**.
 
-### [ ] T6.4 Metric (§8.2)
+### [x] T6.4 Metric (§8.2)
 - **Files**: `src/artrag/eval/metrics.py`, `tests/test_metrics.py`.
 - **Verify**: pytest với các ví dụ tính tay cho Recall@K, MRR, P@5, contains, gold_token_recall, year_match, citation precision/hit, abstention P/R/F1, xử lý correct_premise, p50/p95.
+- **Kết quả (2026-12-03)**: `metrics.py` (`compute_qa_metrics`, `compute_retrieval_metrics`) + `answer_aliases.yaml` (68 cụm EN→VI cho chất liệu/văn hóa). Item lỗi bị loại khỏi metric chất lượng (báo ở `n_error`); abstain P/R/F1 không xác định → `None`. 21 test.
 
-### [ ] T6.5 Groundedness bằng NLI
+### [x] T6.5 Groundedness bằng NLI
 - **Files**: `src/artrag/eval/groundedness.py`.
 - **Verify**: `uv run python -m artrag.eval.groundedness --demo` → 3 cặp (entail / contradict / neutral) cho xác suất hợp lý.
+- **Kết quả (2026-12-03)**: `nli_probs` (inference, chỉ cắt premise ở 512 token), `score_groundedness`, `make_nli_fn`. Demo: entail 0,95 / contradict 0,9994 / neutral 0,99. **Sửa lỗi thật**: LLM đặt citation sau dấu chấm (`… vẽ. [IMG-01]`) làm câu nội dung bị coi là không có citation → thêm `citations.attach_trailing_citations` (dùng cho cả `uncited_sentences` của T5.4).
 
-### [ ] T6.6 Chạy eval
+### [x] T6.6 Chạy eval
 - **Files**: `src/artrag/eval/run_eval.py`, `configs/experiments/` (`base.yaml` và một file mỗi ô của ma trận §8.3).
 - **Nội dung**: `--exp <name> --set split=dev --limit N --resume`; ghi `predictions.jsonl` từng dòng (chạy tiếp được nếu bị ngắt); chạy riêng `--task retrieval` hoặc `--task qa`.
 - **Verify**: `uv run python -m artrag.eval.run_eval --exp base --task qa --limit 10` → `results/base/metrics.json` có đủ các khóa metric; chạy lại với `--resume` thì không chạy lại 10 câu cũ.
+- **Kết quả (2026-12-03)**: output `results/{exp}/predictions_{qa,retrieval}.jsonl`, `metrics.json`, `config.yaml`; khối `eval_run:` trong file thí nghiệm; 31 file `configs/experiments/` (base, t1_*, t2_*, t3_*). `--groundedness` chấm NLI sau khi sinh. Verify: retrieval `--limit 10` R@1/5/10 = 0,5/0,7/0,8, MRR 0,62; QA `--limit 3` (Qwen local) đúng 3/3, groundedness 0,67; `--resume` bỏ qua đủ. Chậm: ~27 s/truy vấn retrieval có rerank, 45–85 s/câu QA local → chạy đầy đủ nên dùng Kaggle hoặc `--profile api`.
 
-### [ ] T6.7 Tổng hợp bảng và phân tích lỗi (§8.5)
+### [x] T6.7 Tổng hợp bảng và phân tích lỗi (§8.5)
 - **Files**: `src/artrag/eval/{aggregate.py,error_analysis.py}`.
 - **Verify**: sau 2 thí nghiệm nhỏ, `aggregate` sinh `results/tables/T2_end2end.md`; `error_analysis --exp base` sinh csv có cột nhãn lỗi.
+- **Kết quả (2026-12-03)**: `aggregate` → `results/tables/{T1_retrieval,T2_end2end,T3_ablation,T5_performance}.{md,csv}` (`--split`); `error_analysis` → `error_analysis.csv` (9 nhãn + `primary_label` + cột gắn tay) và `error_summary.md`. Năm lấy từ câu hỏi không bị tính là bịa.
 
 ---
 
