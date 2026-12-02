@@ -330,9 +330,10 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 - **Files**: `build_questions.py` (thêm), `src/artrag/eval/famous_outside.yaml`.
 - **Verify**: chạy đầy đủ → ≥150 câu; in 2 ví dụ mỗi subtype; danh sách ngoài kho đã được fuzzy check, không có tiêu đề nào khớp ≥90.
 
-### [ ] T6.3 Truy vấn thị giác (LLM rewrite, có cache) (§8.1 A)
+### [x] T6.3 Truy vấn thị giác (LLM rewrite, có cache) (§8.1 A)
 - **Files**: `src/artrag/eval/build_visual_queries.py`.
 - **Verify**: `--limit 10` → in 10 cặp (description rút gọn → query VI/EN); kiểm tra không có tên riêng (regex các chữ viết hoa liên tiếp); sau đó chạy đầy đủ khoảng 250 câu.
+- **Kết quả (2026-12-02)**: `eval/retrieval_visual.jsonl` có **250** truy vấn (200 `visual_rewrite` + 50 `known_item`), split dev/test = 75/175 (30/70). Mô tả thị giác VI+EN được LLM (Groq `qwen/qwen3.8-27b`) viết lại, cache riêng `data/cache/eval_visual`. Kiểm tra tên riêng dùng `find_proper_nouns` (cụm chữ hoa liên tiếp + so khớp phân biệt hoa thường với `title`/`artist_name` trong KB) → **0** vi phạm còn lại. LLM hay viết mô tả >40 từ nên có bước gọi thứ hai yêu cầu rút gọn; tác phẩm bị loại (18 do còn tên riêng, 5 do quá dài) được bù lại từ mẫu dự phòng.
 
 ### [ ] T6.4 Metric (§8.2)
 - **Files**: `src/artrag/eval/metrics.py`, `tests/test_metrics.py`.

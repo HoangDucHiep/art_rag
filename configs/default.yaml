@@ -16,6 +16,14 @@ eval:
   dev_ratio: 0.3
   # Tên file đầu ra.
   out_file: qa.jsonl
+  # --- T6.3: truy vấn thị giác (§8.1 A) ---
+  # Số truy vấn mô tả thị giác (LLM viết lại `description`).
+  visual_count: 200
+  # Số truy vấn *known-item* lấy từ tiêu đề đã dịch.
+  known_item_count: 50
+  visual_out_file: retrieval_visual.jsonl
+  # Có dịch tiêu đề sang tiếng Việt cho truy vấn known-item hay không.
+  visual_known_item_translate: true
 
 data:
   cma_type: Painting
