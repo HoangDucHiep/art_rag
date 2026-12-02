@@ -3,6 +3,19 @@ profile: local
 paths:
   data_dir: "${env:ARTRAG_DATA_DIR,./data}"
   results_dir: ./results
+  # Thư mục chứa bộ dữ liệu đánh giá (eval/qa.jsonl, eval/retrieval_visual.jsonl).
+  eval_dir: ./eval
+
+# Bộ dữ liệu đánh giá (SYSTEM_DESIGN §8.1 B, task T6.1).
+eval:
+  # Seed cố định để bộ câu hỏi sinh lại y hệt nhau.
+  seed: 42
+  # Số câu sinh cho mỗi subtype (7 subtype "có đáp án, theo tiêu đề" -> 63 câu).
+  count_per_subtype: 9
+  # Tỉ lệ câu dev (phần còn lại là test), phân tầng theo subtype.
+  dev_ratio: 0.3
+  # Tên file đầu ra.
+  out_file: qa.jsonl
 
 data:
   cma_type: Painting

@@ -221,6 +221,9 @@ class Paths:
 
     data_dir: Path
     results_dir: Path
+    #: Thư mục chứa bộ dữ liệu đánh giá (``eval/qa.jsonl``...). Nằm ngoài
+    #: ``data_dir`` vì kết quả đánh giá được commit cùng mã nguồn.
+    eval_dir: Path | None = None
 
     @property
     def raw(self) -> Path:
@@ -242,6 +245,13 @@ class Paths:
     def cache(self) -> Path:
         return self.data_dir / "cache"
 
+    @property
+    def eval(self) -> Path:
+        """Thư mục bộ dữ liệu đánh giá (mặc định ``<repo>/eval``)."""
+        if self.eval_dir is not None:
+            return self.eval_dir
+        return REPO_ROOT / "eval"
+
     def all_dirs(self) -> list[Path]:
         return [
             self.data_dir,
@@ -251,6 +261,7 @@ class Paths:
             self.index,
             self.cache,
             self.results_dir,
+            self.eval,
         ]
 
     def ensure(self) -> "Paths":
@@ -263,11 +274,15 @@ def paths(cfg: Config, ensure: bool = False) -> Paths:
     """Trả về các thư mục con của data dir (không tạo mặc định)."""
     data_dir = Path(str(cfg.get("paths.data_dir", "./data"))).expanduser()
     results_dir = Path(str(cfg.get("paths.results_dir", "./results"))).expanduser()
+    eval_dir_raw = cfg.get("paths.eval_dir", "./eval")
+    eval_dir = Path(str(eval_dir_raw)).expanduser() if eval_dir_raw else None
     if not data_dir.is_absolute():
         data_dir = (REPO_ROOT / data_dir).resolve()
     if not results_dir.is_absolute():
         results_dir = (REPO_ROOT / results_dir).resolve()
-    result = Paths(data_dir=data_dir, results_dir=results_dir)
+    if eval_dir is not None and not eval_dir.is_absolute():
+        eval_dir = (REPO_ROOT / eval_dir).resolve()
+    result = Paths(data_dir=data_dir, results_dir=results_dir, eval_dir=eval_dir)
     if ensure:
         result.ensure()
     return result

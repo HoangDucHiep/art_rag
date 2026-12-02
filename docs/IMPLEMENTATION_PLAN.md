@@ -312,9 +312,19 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 
 ## M6. Đánh giá (tuần 3)
 
-### [ ] T6.1 Câu hỏi có đáp án (§8.1 B)
+### [x] T6.1 Câu hỏi có đáp án (§8.1 B)
 - **Files**: `src/artrag/eval/build_questions.py`, `tests/test_build_questions.py`.
 - **Verify**: `uv run python -m artrag.eval.build_questions --only answerable --seed 42` → `eval/qa.jsonl`, in số lượng theo subtype. Pytest: gold khớp KB, có chia dev/test.
+- **Phạm vi (đã duyệt)**: chỉ nhóm "Có đáp án, theo tiêu đề" (`title_only`), template VI **cố định** 1 template/subtype — hoàn toàn tất định, không cần LLM. 7 subtype × 9 câu = **63 câu** (khớp "khoảng 60" của §8.1 B).
+- **Cấu hình**: khối `eval:` trong `configs/default.yaml` (`seed: 42`, `count_per_subtype: 9`, `dev_ratio: 0.3`) + `paths.eval_dir` (mặc định `./eval`); `Paths.eval` trong `src/artrag/config.py`.
+- **Quy tắc sinh**:
+  - Mỗi template được kiểm chứng bằng chính `classify_qtype` của hệ thống (`configs/qtype_rules.yaml`) — sinh sai loại -> CLI exit 1. Vì vậy `ARTIST_BIO` dùng "sinh năm **bao nhiêu**" (không dùng "sinh năm nào" vì `DATE` đứng trước trong `qtype_order`).
+  - Tiêu đề phải **duy nhất** trong KB (loại tiêu đề trùng như "Landscape"), không chứa dấu ngoặc kép, dài ≤ 100 ký tự (regex trích tiêu đề của pipeline chỉ nhận ≤ 120 ký tự).
+  - `LOCATION` chỉ lấy tác phẩm on-view (`current_location` khác null), `PROVENANCE` chỉ lấy tác phẩm có `prev_owner` khác null.
+  - `gold_answer` là giá trị **nguyên văn** trong KB; `ARTIST_BIO` = năm sinh (`artists.birth`, fallback `artworks.artist_birth`).
+  - Split dev/test 30/70 **phân tầng theo subtype**, seed cố định; `qid` gán theo thứ tự ổn định (`ans-0001`…) nên không đổi khi đổi seed.
+- **Kết quả verify lớp 1**: CLI sinh 63 câu (ARTIST/DATE/LOCATION/PROVENANCE/MEDIUM/CULTURE/ARTIST_BIO × 9; dev=19, test=44); `uv run pytest -q` → **941 passed**.
+- **Verify lớp 2 (subagent độc lập)**: audit **ĐẠT** — schema đúng 10 khoá 63/63; **gold khớp KB 63/63** (đối chiếu parquet thật); LOCATION on-view 9/9; PROVENANCE 9/9; `classify_qtype` đúng 63/63; `extract_quoted_title` đúng 63/63; tất định theo seed (cùng seed → md5 giống, seed khác → khác); 0 tiêu đề mơ hồ; CLI đầy đủ flag, không side-effect. Mutation testing **20 mutant: 15 KILLED sẵn + 5 SURVIVED** → đã bổ sung 9 test regression (bắt M02/M09/M11/M13/M19) và chạy lại: **20/20 KILLED**.
 
 ### [ ] T6.2 Câu hỏi không có đáp án và câu gây nhiễu
 - **Files**: `build_questions.py` (thêm), `src/artrag/eval/famous_outside.yaml`.
