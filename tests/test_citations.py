@@ -288,3 +288,16 @@ def test_citations_cli_main_runs_without_gpu() -> None:
     """Hàm CLI `main` chạy được ở chế độ `--demo` mà không cần GPU hay model."""
     exit_code = main(["--demo"])
     assert exit_code == 0
+
+
+def test_uncited_count_with_citation_after_period():
+    """``"câu. [IMG-01]"`` không bị đếm là câu thiếu citation."""
+    from artrag.pipeline.citations import attach_trailing_citations, check_citations
+
+    r = check_citations(
+        "Bức tranh do Paul Cézanne vẽ. [IMG-01] Tranh vẽ núi. [IMG-01]",
+        valid_labels=["IMG-01"],
+    )
+    assert r.uncited_sentences == 0
+    assert attach_trailing_citations(["[IMG-01]", "A."]) == ["[IMG-01]", "A."]
+    assert attach_trailing_citations(["A.", "Không có."]) == ["A.", "Không có."]

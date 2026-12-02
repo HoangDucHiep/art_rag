@@ -300,3 +300,20 @@ def test_make_nli_fn_lazy_loads_and_caches() -> None:
 def test_default_threshold_reads_config_or_falls_back() -> None:
     assert default_threshold(Config({})) == pytest.approx(0.5)
     assert default_threshold(Config({"eval": {"groundedness": {"threshold": 0.65}}})) == pytest.approx(0.65)
+
+
+def test_citation_after_period_attaches_to_previous_sentence():
+    """LLM hay viết "... vẽ. [IMG-01]": citation phải thuộc về câu trước."""
+    from artrag.eval.groundedness import score_groundedness, split_answer_sentences
+
+    answer = 'Bức tranh do Paul Cézanne vẽ. [IMG-01] Tranh vẽ một ngọn núi. [IMG-01]'
+    assert split_answer_sentences(answer) == [
+        "Bức tranh do Paul Cézanne vẽ. [IMG-01]",
+        "Tranh vẽ một ngọn núi. [IMG-01]",
+    ]
+    evidence = [{"label": "IMG-01", "title": "Mount", "artist": "Cezanne"}]
+    seen = []
+    result = score_groundedness(answer, evidence, lambda p, h: seen.append(h) or 0.9)
+    assert result["n_cited_sentences"] == 2 and result["n_uncited_sentences"] == 0
+    assert seen[0] == "Bức tranh do Paul Cézanne vẽ."
+    assert all(seen)

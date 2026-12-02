@@ -21,7 +21,12 @@ from typing import Any
 
 from artrag.config import Config, load_config
 from artrag.models.inference import nli_probs
-from artrag.pipeline.citations import CITATION_RE, normalize_label, parse_citations
+from artrag.pipeline.citations import (
+    CITATION_RE,
+    attach_trailing_citations,
+    normalize_label,
+    parse_citations,
+)
 from artrag.registry import ModelRegistry, create_registry
 from artrag.utils.text import split_sentences
 
@@ -120,11 +125,11 @@ def evidence_text(evidence_item: dict[str, Any], max_words: int = DEFAULT_MAX_WO
 
 
 def split_answer_sentences(answer: str) -> list[str]:
-    """Tách câu trả lời thành từng câu bằng ``split_sentences``."""
+    """Tách câu; citation đứng sau dấu chấm (``"... vẽ. [IMG-01]"``) được gộp vào câu trước."""
     cleaned = str(answer or "").strip()
     if not cleaned:
         return []
-    return split_sentences(cleaned)
+    return attach_trailing_citations(split_sentences(cleaned))
 
 
 def _index_evidence(evidence: Sequence[Mapping[str, Any]] | None) -> dict[str, dict[str, Any]]:

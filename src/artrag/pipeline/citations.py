@@ -137,6 +137,32 @@ def _replace_invalid(
     return cleaned.strip(), invalid
 
 
+_LEADING_TAGS_RE = re.compile(
+    r"^(?:\s*(?:" + CITATION_RE.pattern + r")[\s.,;:!?…]*)+", CITATION_RE.flags
+)
+
+
+def attach_trailing_citations(sentences: Sequence[str]) -> list[str]:
+    """Chuyển các thẻ citation đứng ĐẦU một câu về cuối câu đứng trước.
+
+    LLM thường đặt citation SAU dấu chấm (``"... vẽ. [IMG-01] Câu sau."``);
+    ``split_sentences`` khi đó gắn ``[IMG-01]`` vào đầu câu sau (hoặc tách
+    thành "câu" riêng nếu đứng cuối): câu nội dung bị coi là không có
+    citation, còn câu sau lại nhận nhầm citation.
+    """
+    merged: list[str] = []
+    for sentence in sentences or []:
+        text = str(sentence).strip()
+        lead = _LEADING_TAGS_RE.match(text)
+        if lead and merged:
+            tags = " ".join(m.group(0) for m in CITATION_RE.finditer(lead.group(0)))
+            merged[-1] = f"{merged[-1]} {tags}"
+            text = text[lead.end():].strip()
+        if text:
+            merged.append(text)
+    return merged
+
+
 def count_uncited_sentences(
     sentences: Sequence[str], valid_labels: set[str] | None = None
 ) -> int:
@@ -173,7 +199,7 @@ def check_citations(
         if label in valid and label not in citations:
             citations.append(label)
 
-    sentences = split_sentences(cleaned)
+    sentences = attach_trailing_citations(split_sentences(cleaned))
     uncited = count_uncited_sentences(sentences, set(citations))
 
     pattern = decline_pattern if decline_pattern is not None else DECLINE_PATTERN
