@@ -291,6 +291,37 @@ def nli_label(handle: ModelHandle, premise: str, hypothesis: str) -> str:
     return str(label).lower()
 
 
+def nli_probs(handle: ModelHandle, premise: str, hypothesis: str) -> dict[str, float]:
+    """Phân phối xác suất NLI theo nhãn chữ thường (``entailment``, ``neutral``, ``contradiction``)."""
+    _require(handle, "nli_probs", "nli")
+    import torch  # noqa: PLC0415
+
+    with torch.no_grad():
+        # Chỉ cắt premise (evidence ghép nhiều IMG có thể vượt 512 token);
+        # hypothesis là câu đang chấm nên phải giữ nguyên.
+        inputs = handle.processor(
+            [premise], [hypothesis], return_tensors="pt",
+            truncation="only_first", max_length=512,
+        )
+        if hasattr(inputs, "to"):
+            inputs = inputs.to(handle.device)
+        elif isinstance(inputs, dict):
+            inputs = {
+                key: value.to(handle.device) if hasattr(value, "to") else value
+                for key, value in inputs.items()
+            }
+        logits = handle.model(**inputs).logits
+    if logits.dim() == 1:
+        logits = logits.unsqueeze(0)
+    probs = torch.softmax(logits[0].float(), dim=-1)
+    id2label = getattr(getattr(handle.model, "config", None), "id2label", {}) or {}
+    result: dict[str, float] = {}
+    for index, prob in enumerate(probs):
+        label = id2label.get(index, id2label.get(str(index), index))
+        result[str(label).lower()] = float(prob)
+    return result
+
+
 def generate_text(handle: ModelHandle, prompt: str, **gen: Any) -> str:
     """Sinh văn bản tự do bằng model causal LM (Qwen).
 
