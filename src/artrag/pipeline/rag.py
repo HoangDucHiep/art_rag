@@ -449,6 +449,13 @@ class RAGPipeline:
         question = str(request.question or "").strip()
         image_path, temp_path = _resolve_image(request.image)
         has_image = image_path is not None
+        if has_image and not question:
+            # Chỉ có ảnh, không có câu hỏi: dùng câu hỏi mặc định để pipeline
+            # vẫn nhận diện được tranh và LLM có việc cụ thể để trả lời.
+            question = str(
+                _cfg_get(cfg, "upload.default_question", "")
+                or "Đây là bức tranh nào? Cho biết tên tranh, họa sĩ và năm sáng tác."
+            )
 
         try:
             if mode == MODE_NO_RAG:

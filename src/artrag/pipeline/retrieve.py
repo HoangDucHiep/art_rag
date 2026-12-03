@@ -376,11 +376,16 @@ def retrieve(
 
     # -- Fuse --------------------------------------------------------------
     started = time.perf_counter()
+    # Có ảnh upload: dùng bộ trọng số riêng `UPLOAD` (nếu config có) để ảnh
+    # quyết định top-1, tránh nhánh văn bản kéo lệch (SYSTEM_DESIGN §5.3).
+    fuse_qtype = qtype
+    if image_path is not None and "UPLOAD" in weights_from_config(cfg):
+        fuse_qtype = "UPLOAD"
     fused: list[FusedCandidate] = fuse_from_config(
         cfg,
         clip_hits,
         grouped,
-        qtype=qtype,
+        qtype=fuse_qtype,
         title_artwork_id=title_artwork_id,
     )
     timings["fuse"] = time.perf_counter() - started
@@ -441,7 +446,7 @@ def retrieve(
             "bio_artists": len(bio_scores),
             "bio_propagation": bio_applied,
             "fused_candidates": len(fused),
-            "weights": list(weights_from_config(cfg).get(qtype, ()) or []),
+            "weights": list(weights_from_config(cfg).get(fuse_qtype, ()) or []),
         },
     )
 

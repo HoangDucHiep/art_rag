@@ -333,6 +333,8 @@ class RAGResponse:
 > Giá trị không hợp lệ → `ConfigError` kèm danh sách giá trị hợp lệ.
 
 ### 5.3 Truy xuất lai (`pipeline/retrieve.py`)
+
+> **Cập nhật 2026-12-03 (ảnh upload).** Khi có ảnh upload, fuse dùng bộ trọng số riêng `retrieval.branch_weights.UPLOAD = [0.95, 0.05]` thay vì trọng số theo QType: câu hỏi kiểu "ai vẽ?" khiến nhánh BGE-M3 kéo về chunk tiểu sử họa sĩ và làm lệch top-1 (đo: ảnh *Baron FitzGibbon* + "Bức tranh này do ai vẽ?" ra *Three Purities*). Khi chỉ có ảnh và không có câu hỏi, pipeline dùng `upload.default_question` để query plan, retrieval và LLM vẫn có câu hỏi cụ thể (trước đó ra `NO_VALID_CITATION`).
 - **Nhánh A, CLIP text→image**: encode `clip_text` → FAISS ảnh → top `n_clip=50` tác phẩm, điểm `s_clip` (cosine).
 - **Nhánh A', CLIP image→image** (khi có ảnh upload): encode ảnh → top 50, điểm `s_img`. Nếu có cả ảnh lẫn câu hỏi thì A' thay thế A.
 - **Nhánh B, BGE-M3 → chunks**: encode **câu hỏi gốc** (BGE-M3 đa ngôn ngữ nên không cần dịch) → top `n_text=100` chunk. Gom về cấp tác phẩm: `s_text(a) = max` điểm các chunk của tác phẩm a. Chunk `artist_bio` (không gắn artwork) được lan sang các tác phẩm của họa sĩ đó với hệ số `bio_propagation=0.8`. Mỗi tác phẩm lưu kèm chunk tốt nhất.

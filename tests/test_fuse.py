@@ -138,6 +138,8 @@ def test_weights_from_config_reads_real_config() -> None:
     assert weights["IDENTIFY"] == pytest.approx([0.8, 0.2])
     assert weights["GENERAL"] == pytest.approx([0.5, 0.5])
     assert weights["default_meta"] == pytest.approx([0.2, 0.8])
+    # Có ảnh upload: ảnh quyết định top-1 (SYSTEM_DESIGN 5.3).
+    assert weights["UPLOAD"][0] > 0.9
 
 
 # ---------------------------------------------------------------------------

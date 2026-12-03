@@ -607,6 +607,30 @@ def test_abstain_gate_receives_has_uploaded_image_flag(
     assert seen_flags == [False, True]
 
 
+def test_image_only_request_uses_default_question(
+    tmp_path: Path,
+    fake_components: dict[str, Any],
+) -> None:
+    """Chỉ có ảnh, không có câu hỏi: pipeline dùng `upload.default_question`."""
+    seen_questions: list[str] = []
+    original_plan = fake_components["build_query_plan"]
+
+    def spy_plan(question: str, *args: Any, **kwargs: Any) -> Any:
+        seen_questions.append(question)
+        return original_plan(question, *args, **kwargs)
+
+    fake_components["build_query_plan"] = spy_plan
+    pipeline = make_pipeline(tmp_path, fake_components)
+    img_file = tmp_path / "upload.jpg"
+    img_file.write_bytes(b"fake-jpeg")
+
+    pipeline.answer(RAGRequest(question="", image=str(img_file)))
+    pipeline.answer(RAGRequest(question="Ai vẽ?", image=str(img_file)))
+
+    assert seen_questions[0]  # câu hỏi mặc định, không rỗng
+    assert seen_questions[1] == "Ai vẽ?"
+
+
 def test_load_field_values_only_queries_top_two_artwork_ids(
     tmp_path: Path,
     fake_components: dict[str, Any],
