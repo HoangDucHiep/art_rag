@@ -409,7 +409,7 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 ### [ ] T8.1 ☁️ Chạy ma trận thí nghiệm T1–T5 (§8.3) bằng `notebooks/kaggle_eval.ipynb` (mỏng). Verify: đủ file `metrics.json` cho mọi exp; chạy `aggregate`.
 ### [ ] T8.2 Hiệu chỉnh τ, δ trên dev → cập nhật `default.yaml` → chạy test. Verify: bảng T4 và hình đường cong.
 ### [ ] T8.3 Phân tích lỗi: chọn ≥10 thành công và ≥10 thất bại, chấm tay 30 mẫu groundedness theo rubric. Verify: `docs/report/error_cases.md`.
-### [ ] T8.4 README: hướng dẫn tái tạo (cài đặt → tải artefact hoặc build lại từ đầu → chạy app → chạy eval).
+### [x] T8.4 README: hướng dẫn tái tạo (cài đặt → tải artefact hoặc build lại từ đầu → chạy app → chạy eval). — xong 2026-12-03 (lệnh đã đối chiếu với `--help` của từng CLI).
 ### [ ] T8.5 Notebook nộp bài `notebooks/final_end_to_end.ipynb`: chỉ gọi package (unpack artefact → demo pipeline 5 câu → tải bảng kết quả → mở Gradio). Verify: Restart & Run All chạy hết trên máy local.
 ### [ ] T8.6 Báo cáo (dàn ý: use case, kiến trúc, dữ liệu, phương pháp, thí nghiệm, phân tích lỗi, hạn chế, hướng phát triển).
 
