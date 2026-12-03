@@ -1583,3 +1583,28 @@ def test_gate_signals_logged_even_when_gate_disabled(
     assert signals["max_raw_img"] is None
     assert signals["max_raw_text"] >= 0.0
     json.dumps(response.trace.abstain)
+
+
+def test_repair_kwargs_passed_only_when_enabled(
+    tmp_path: Path,
+    fake_components: dict[str, Any],
+) -> None:
+    """`citations.repair=true` truyền `repair_refs` (từ evidence) + ngưỡng; ghi `trace.citation_repair`."""
+    seen: dict[str, Any] = {}
+
+    def spy(text: str, valid_labels: list[str] | None = None, force_on_no_citation: bool = True, **kw: Any) -> CitationResult:
+        seen.update(kw)
+        return CitationResult(
+            text=text, citations=["IMG-01"], trace={"citation_repair": {"applied": True, "added": ["IMG-01"], "matches": []}}
+        )
+
+    fake_components["check_citations"] = spy
+    pipeline = make_pipeline(
+        tmp_path, fake_components, extra_cfg={"citations": {"repair": True, "repair_min_ratio": 85}}
+    )
+    response = pipeline.answer(RAGRequest(question="Ai vẽ?"))
+
+    assert seen["repair"] is True and seen["repair_min_ratio"] == 85.0
+    assert [r["label"] for r in seen["repair_refs"]] == ["IMG-01", "IMG-02"]
+    assert seen["repair_refs"][0]["title"] == "Bến thuyền"
+    assert response.trace.citation_repair["added"] == ["IMG-01"]

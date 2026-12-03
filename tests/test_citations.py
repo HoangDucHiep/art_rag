@@ -301,3 +301,129 @@ def test_uncited_count_with_citation_after_period():
     assert r.uncited_sentences == 0
     assert attach_trailing_citations(["[IMG-01]", "A."]) == ["[IMG-01]", "A."]
     assert attach_trailing_citations(["A.", "Không có."]) == ["A.", "Không có."]
+
+
+# ---------------------------------------------------------------------------
+# Sửa citation tất định (§5.9, ghi chú 2026-12-03)
+# ---------------------------------------------------------------------------
+
+from artrag.pipeline.citations import repair_citations  # noqa: E402
+
+REFS = [
+    {"label": "IMG-01", "title": "Sunset over Autumn Mountains", "artist": "Hoashi Kyōu", "artwork_id": "cma-148698"},
+    {"label": "IMG-02", "title": "Café Terrace at Night", "artist": "Vincent van Gogh", "artwork_id": "cma-135512"},
+    {"label": "IMG-03", "title": "The Starry Hall", "artist": "Vincent van Gogh", "artwork_id": "cma-100001"},
+]
+
+
+def test_repair_exact_title_match() -> None:
+    text, added, details = repair_citations(
+        'Bức tranh "Sunset over Autumn Mountains" vẽ năm 1869.', REFS
+    )
+    assert added == ["IMG-01"]
+    assert text.endswith("1869. [IMG-01]")
+    assert details[0]["by"] == "title"
+
+
+def test_repair_diacritics_and_quote_variants() -> None:
+    text, added, _ = repair_citations(
+        "Tác phẩm “Cafe  Terrace at Night” được trưng bày ở phòng 215.", REFS
+    )
+    assert added == ["IMG-02"]
+    assert "[IMG-02]" in text
+
+
+def test_repair_artist_fallback_unique_vs_ambiguous() -> None:
+    text, added, details = repair_citations("Họa sĩ Hoashi Kyou vẽ bức này.", REFS)
+    assert added == ["IMG-01"] and details[0]["by"] == "artist"
+    # Van Gogh có hai evidence -> mơ hồ -> không sửa.
+    same, added2, _ = repair_citations("Vincent van Gogh vẽ bức này.", REFS)
+    assert added2 == [] and same == "Vincent van Gogh vẽ bức này."
+
+
+def test_repair_artwork_id_match() -> None:
+    text, added, details = repair_citations("Mã cma-135512 thuộc bộ sưu tập.", REFS)
+    assert added == ["IMG-02"] and details[0]["by"] == "artwork_id"
+
+
+def test_check_citations_repair_no_match_keeps_no_valid_citation() -> None:
+    result = check_citations(
+        "Đây là một bức tranh phong cảnh đẹp.",
+        valid_labels=["IMG-01", "IMG-02", "IMG-03"],
+        repair=True,
+        repair_refs=REFS,
+    )
+    assert result.abstained and result.reason == REASON_NO_VALID_CITATION
+    assert result.trace["citation_repair"]["applied"] is False
+
+
+def test_check_citations_repair_rescues_missing_tag() -> None:
+    result = check_citations(
+        'Bức tranh "Sunset over Autumn Mountains" vẽ năm 1869.',
+        valid_labels=["IMG-01", "IMG-02", "IMG-03"],
+        repair=True,
+        repair_refs=REFS,
+    )
+    assert not result.abstained
+    assert result.citations == ["IMG-01"]
+    assert result.uncited_sentences == 0
+    assert result.trace["citation_repair"]["applied"] is True
+    assert result.trace["citation_repair"]["added"] == ["IMG-01"]
+
+
+def test_check_citations_repair_skips_decline() -> None:
+    result = check_citations(
+        "Tôi không tìm thấy đủ bằng chứng về Sunset over Autumn Mountains.",
+        valid_labels=["IMG-01"],
+        repair=True,
+        repair_refs=REFS,
+    )
+    assert result.reason == REASON_LLM_DECLINED
+    assert "citation_repair" not in result.trace
+    assert result.citations == []
+
+
+def test_check_citations_repair_skips_already_cited() -> None:
+    answer = "Sunset over Autumn Mountains do Hoashi Kyōu vẽ [IMG-02]."
+    result = check_citations(
+        answer, valid_labels=["IMG-01", "IMG-02"], repair=True, repair_refs=REFS
+    )
+    assert result.text == answer
+    assert result.citations == ["IMG-02"]
+    assert "citation_repair" not in result.trace
+
+
+def test_check_citations_repair_false_keeps_old_behavior() -> None:
+    result = check_citations(
+        'Bức tranh "Sunset over Autumn Mountains" vẽ năm 1869.',
+        valid_labels=["IMG-01"],
+        repair=False,
+        repair_refs=REFS,
+    )
+    assert result.reason == REASON_NO_VALID_CITATION
+    assert "citation_repair" not in result.trace
+
+
+def test_repair_never_invents_label_outside_evidence() -> None:
+    refs = [{"label": "IMG-01", "title": "Chiều thu", "artist": "", "artwork_id": ""}]
+    text, added, _ = repair_citations("Chiều thu và Sunset over Autumn Mountains.", refs)
+    assert added == ["IMG-01"]
+    assert set(parse_citations(text)) <= {"IMG-01"}
+    # Evidence trống hoặc chỉ IMG-U -> không gắn gì.
+    assert repair_citations("Chiều thu", [])[1] == []
+    assert repair_citations("Chiều thu", [{"label": "IMG-U", "title": "Chiều thu"}])[1] == []
+
+
+def test_repair_title_split_by_abbreviation_falls_back_to_whole_text() -> None:
+    refs = [{"label": "IMG-01", "title": "Mme. Dufresne", "artist": "", "artwork_id": ""}]
+    text, added, _ = repair_citations('Bức tranh "Mme. Dufresne" thuộc về ông A. Sau đó bán.', refs)
+    assert added == ["IMG-01"] and "[IMG-01]" in text
+
+
+def test_repair_near_duplicate_titles_keeps_best_only() -> None:
+    refs = [
+        {"label": "IMG-01", "title": "Birth of Mahavira, folio 40 (verso)", "artist": "", "artwork_id": ""},
+        {"label": "IMG-02", "title": "Birth of Mahavira, folio 30 (verso)", "artist": "", "artwork_id": ""},
+    ]
+    _, added, _ = repair_citations("Tranh Birth of Mahavira, folio 40 (verso) rất đẹp.", refs)
+    assert added == ["IMG-01"]

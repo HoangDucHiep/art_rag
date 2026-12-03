@@ -51,6 +51,8 @@ class Trace:
         self.invalid_citations: list[str] = []
         self.uncited_sentences: int = 0
         self.raw_llm_answer: str | None = None
+        # Kết quả bước sửa citation (§5.9); None khi bước không chạy.
+        self.citation_repair: dict[str, Any] | None = None
         self._start = time.perf_counter()
 
     # -- bước ------------------------------------------------------------
@@ -101,7 +103,7 @@ class Trace:
 
     def to_dict(self) -> dict[str, Any]:
         """Dict JSON-serializable dùng cho predictions.jsonl và UI."""
-        return {
+        data = {
             "request_id": self.request_id,
             "config_hash": self.config_hash,
             "profile": self.profile,
@@ -115,6 +117,9 @@ class Trace:
             "uncited_sentences": self.uncited_sentences,
             "raw_llm_answer": self.raw_llm_answer,
         }
+        if self.citation_repair is not None:
+            data["citation_repair"] = dict(self.citation_repair)
+        return data
 
     def summary(self) -> str:
         """Bảng tóm tắt: name | ms | status."""

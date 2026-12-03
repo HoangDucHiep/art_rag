@@ -11,6 +11,10 @@
    ``reason=NO_VALID_CITATION``; câu gốc giữ trong trace.
 6. Trả ``citations`` để UI tô sáng ảnh tương ứng trong gallery.
 
+Bước **sửa citation** (``repair_citations``, quyết định 2026-12-03) chạy giữa
+khoản 4 và 5: nếu câu trả lời không từ chối nhưng thiếu citation hợp lệ, gắn
+nhãn dựa trên tên tranh / tên họa sĩ xuất hiện trong từng câu.
+
 Tất cả hàm ở đây là **hàm thuần**, không cần GPU hay model.
 """
 
@@ -18,8 +22,11 @@ from __future__ import annotations
 
 import argparse
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Sequence
+
+from rapidfuzz import fuzz
 
 from artrag.pipeline.abstain import STANDARD_DECLINE_VI
 from artrag.utils.text import split_sentences
@@ -182,14 +189,200 @@ def is_declined(text: str) -> bool:
     return bool(DECLINE_PATTERN.search(str(text or "")))
 
 
+# ---------------------------------------------------------------------------
+# Sửa citation tất định (SYSTEM_DESIGN §5.9, ghi chú 2026-12-03)
+# ---------------------------------------------------------------------------
+
+#: Độ dài tối thiểu (sau chuẩn hóa) của tên tranh / họa sĩ để được so khớp mờ.
+REPAIR_MIN_NAME_CHARS = 4
+
+_NON_ALNUM_RE = re.compile(r"[^0-9a-z]+")
+
+
+def _fold(text: Any) -> str:
+    """Chuẩn hóa để so khớp tên: casefold, bỏ dấu, gộp nháy/dấu câu/khoảng trắng."""
+    value = unicodedata.normalize("NFKC", str(text or "")).casefold()
+    value = value.replace("đ", "d")
+    value = "".join(
+        c for c in unicodedata.normalize("NFD", value) if unicodedata.category(c) != "Mn"
+    )
+    return _NON_ALNUM_RE.sub(" ", value).strip()
+
+
+def _name_in_sentence(name_norm: str, sentence_norm: str, min_ratio: float) -> float:
+    """Điểm khớp mờ của ``name_norm`` trong câu (0 nếu quá ngắn / không khớp)."""
+    if len(name_norm) < REPAIR_MIN_NAME_CHARS or not sentence_norm:
+        return 0.0
+    if f" {name_norm} " in f" {sentence_norm} ":
+        return 100.0
+    score = float(fuzz.partial_ratio(name_norm, sentence_norm))
+    return score if score >= min_ratio else 0.0
+
+
+def _prune_hits(
+    hits: list[tuple[str, str, float]], refs: Sequence[dict[str, str]]
+) -> list[tuple[str, str, float]]:
+    """Giữ các khớp tốt nhất: bỏ điểm thấp hơn điểm cao nhất và tên là con của tên dài hơn."""
+    if len(hits) < 2:
+        return hits
+    best = max(score for _, _, score in hits)
+    kept = [h for h in hits if h[2] >= best]
+    title_of = {ref["label"]: ref["title"] for ref in refs}
+    return [
+        h
+        for h in kept
+        if h[1] != "title"
+        or not any(
+            o[0] != h[0]
+            and o[1] == "title"
+            and title_of[h[0]] != title_of[o[0]]
+            and title_of[h[0]] in title_of[o[0]]
+            for o in kept
+        )
+    ]
+
+
+def repair_citations(
+    text: str,
+    evidence_refs: Sequence[dict[str, Any]] | None,
+    min_ratio: float = 90.0,
+) -> tuple[str, list[str], list[dict[str, Any]]]:
+    """Gắn nhãn ``[IMG-xx]`` vào các câu nhắc tới tranh trong evidence.
+
+    Hàm thuần, tất định. Với từng câu: tìm evidence có **tên tranh** xuất hiện
+    trong câu (khớp mờ ``partial_ratio >= min_ratio``, tên >= 4 ký tự) hoặc có
+    chuỗi ``artwork_id`` (``cma-135512``). Nếu không câu nào khớp tên tranh thì
+    dự phòng bằng **tên họa sĩ**, chỉ khi đúng một evidence có họa sĩ đó.
+    Nhãn được chèn ở cuối câu (sau dấu câu, dạng ``"... 1869. [IMG-01]"`` mà
+    ``attach_trailing_citations`` đọc được). Không bao giờ tạo nhãn ngoài
+    ``evidence_refs``; không khớp gì thì trả nguyên văn bản.
+
+    Args:
+        text: câu trả lời (đã dọn citation không hợp lệ).
+        evidence_refs: danh sách ``{label, title, artist, artwork_id}``.
+        min_ratio: ngưỡng ``partial_ratio`` (0-100).
+
+    Returns:
+        ``(văn bản mới, nhãn đã thêm theo thứ tự, chi tiết từng khớp)``;
+        mỗi chi tiết là ``{sentence, label, by, score}`` với ``by`` thuộc
+        ``title`` | ``artwork_id`` | ``artist``.
+    """
+    original = str(text or "")
+    refs: list[dict[str, str]] = []
+    for ref in evidence_refs or []:
+        label = normalize_label(ref.get("label"))
+        # IMG-U (ảnh upload) không có tên tranh để khớp.
+        if not label or label == "IMG-U":
+            continue
+        refs.append(
+            {
+                "label": label,
+                "title": _fold(ref.get("title")),
+                # "nan" là giá trị rỗng của pandas trong KB.
+                "artist": "" if _fold(ref.get("artist")) == "nan" else _fold(ref.get("artist")),
+                "artwork_id": str(ref.get("artwork_id") or "").strip().casefold(),
+            }
+        )
+    if not original.strip() or not refs:
+        return original, [], []
+
+    sentences = attach_trailing_citations(split_sentences(original))
+    folded = [_fold(s) for s in sentences]
+    sentence_raw = [s.casefold() for s in sentences]
+
+    # matched[i] = danh sách (label, by, score) cho câu i
+    def collect(kind: str) -> list[list[tuple[str, str, float]]]:
+        out: list[list[tuple[str, str, float]]] = []
+        artist_count: dict[str, int] = {}
+        for ref in refs:
+            if ref["artist"]:
+                artist_count[ref["artist"]] = artist_count.get(ref["artist"], 0) + 1
+        for idx, sent in enumerate(folded):
+            hits: list[tuple[str, str, float]] = []
+            for ref in refs:
+                if kind == "title":
+                    if ref["artwork_id"] and ref["artwork_id"] in sentence_raw[idx]:
+                        hits.append((ref["label"], "artwork_id", 100.0))
+                        continue
+                    score = _name_in_sentence(ref["title"], sent, min_ratio)
+                    if score:
+                        hits.append((ref["label"], "title", score))
+                else:
+                    if artist_count.get(ref["artist"], 0) != 1:
+                        continue
+                    score = _name_in_sentence(ref["artist"], sent, min_ratio)
+                    if score:
+                        hits.append((ref["label"], "artist", score))
+            out.append(_prune_hits(hits, refs))
+        return out
+
+    matched = collect("title")
+    if not any(matched):
+        matched = collect("artist")
+    if not any(matched):
+        # Bộ tách câu có thể cắt giữa tên tranh (vd. "Mme. Dufresne"): thử trên
+        # cả văn bản, gắn nhãn vào cuối câu cuối cùng.
+        whole = _fold(original)
+        tail = [
+            (ref["label"], "title", _name_in_sentence(ref["title"], whole, min_ratio))
+            for ref in refs
+        ]
+        tail = _prune_hits([h for h in tail if h[2]], refs)
+        if tail and sentences:
+            matched = [[] for _ in sentences]
+            matched[-1] = tail
+    if not any(matched):
+        return original, [], []
+
+    # Chèn nhãn tại đúng vị trí cuối mỗi câu trong văn bản gốc.
+    pieces: list[str] = []
+    cursor = 0
+    added: list[str] = []
+    details: list[dict[str, Any]] = []
+    for sentence, hits in zip(sentences, matched):
+        if not hits:
+            continue
+        pos = original.find(sentence, cursor)
+        if pos < 0:
+            continue
+        end = pos + len(sentence)
+        labels: list[str] = []
+        for label, by, score in hits:
+            if label not in labels:
+                labels.append(label)
+                details.append(
+                    {"sentence": sentence, "label": label, "by": by, "score": round(score, 1)}
+                )
+        tags = " ".join(f"[{label}]" for label in labels)
+        pieces.append(original[cursor:end])
+        pieces.append(f" {tags}")
+        cursor = end
+        for label in labels:
+            if label not in added:
+                added.append(label)
+    if not added:
+        return original, [], []
+    pieces.append(original[cursor:])
+    return "".join(pieces), added, details
+
+
 def check_citations(
     text: str,
     valid_labels: Iterable[Any] | None = (),
     force_on_no_citation: bool = True,
     decline_pattern: re.Pattern[str] | None = None,
     decline_text: str = STANDARD_DECLINE_VI,
+    repair_refs: Sequence[dict[str, Any]] | None = None,
+    repair: bool = False,
+    repair_min_ratio: float = 90.0,
 ) -> CitationResult:
-    """Hậu kiểm citation theo §5.9."""
+    """Hậu kiểm citation theo §5.9.
+
+    Khi ``repair=True`` và có ``repair_refs`` (``{label, title, artist,
+    artwork_id}``), câu trả lời không từ chối mà thiếu citation hợp lệ sẽ được
+    thử gắn nhãn bằng :func:`repair_citations` **trước** quyết định
+    ``force_on_no_citation``. Kết quả ghi ở ``trace['citation_repair']``.
+    """
     original = str(text or "").strip()
     valid = normalize_valid_labels(valid_labels)
     cleaned, invalid = _replace_invalid(original, valid)
@@ -225,6 +418,26 @@ def check_citations(
         result.abstained = True
         result.reason = REASON_LLM_DECLINED
         return result
+
+    if repair and not citations and repair_refs:
+        fixed, added, details = repair_citations(cleaned, repair_refs, repair_min_ratio)
+        trace["citation_repair"] = {
+            "applied": bool(added),
+            "added": list(added),
+            "matches": details,
+        }
+        if added:
+            cleaned = fixed
+            result.text = fixed
+            citations = [
+                label for label in parse_citations(fixed)
+                if label in valid and label not in citations
+            ]
+            citations = list(dict.fromkeys(citations))
+            result.citations = citations
+            sentences = attach_trailing_citations(split_sentences(fixed))
+            result.uncited_sentences = count_uncited_sentences(sentences, set(citations))
+            trace["sentences"] = len(sentences)
 
     if not citations and force_on_no_citation:
         result.text = str(decline_text).strip()

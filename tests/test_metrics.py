@@ -328,3 +328,75 @@ def test_error_items_excluded_from_quality_metrics():
     assert m["n_error"] == 1 and m["n_scored"] == 1
     assert m["abstention"]["n"] == 1
     assert m["abstention"]["abstention_accuracy"] == 0.0
+
+
+# ---------------------------------------------------------------------------
+# Alias chất liệu tiếng Việt + quy tắc phòng trưng bày (2026-12-03)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["dầu trên canvas", "sơn dầu trên vải", "sơn dầu trên toan", "dầu trên vải canvas"],
+)
+def test_alias_oil_on_canvas_variants(answer: str) -> None:
+    assert m.evaluate_answer(f"Chất liệu: {answer}.", "oil on canvas", "technique")["answer_correct"]
+
+
+@pytest.mark.parametrize(
+    "gold,answer",
+    [
+        ("ink on silk", "mực trên lụa"),
+        ("ink and color on paper", "mực và màu trên giấy"),
+        ("gum tempera", "màu keo"),
+        ("hanging scroll", "tranh cuộn treo"),
+        ("handscroll", "tranh cuộn ngang"),
+        ("album leaf", "trang album"),
+        ("gold", "vàng"),
+        ("paper", "giấy"),
+        ("silk", "lụa"),
+        ("canvas", "vải"),
+        ("wood", "tấm gỗ"),
+        ("oil on panel", "sơn dầu trên gỗ"),
+    ],
+)
+def test_alias_vietnamese_material_renderings(gold: str, answer: str) -> None:
+    assert m.evaluate_answer(f"Đó là {answer}.", gold, "technique")["answer_correct"]
+
+
+def test_alias_wrong_material_still_fails() -> None:
+    assert not m.evaluate_answer("Tranh khắc gỗ.", "ink on silk", "technique")["answer_correct"]
+
+
+def test_location_match_room_number_or_full_name() -> None:
+    gold = "215 French, German, and Dutch"
+    assert m.evaluate_answer("Trưng bày ở phòng 215.", gold, "current_location")["answer_correct"]
+    assert m.evaluate_answer(
+        "Phòng French, German, and Dutch.", gold, "current_location"
+    )["answer_correct"]
+    assert m.evaluate_answer("Phòng 117A.", "117A Italian Renaissance", "current_location")[
+        "answer_correct"
+    ]
+
+
+def test_location_match_conservative_negatives() -> None:
+    gold = "117A Italian Renaissance"
+    assert not m.evaluate_answer("Phòng Medieval Art.", gold, "current_location")["answer_correct"]
+    assert not m.evaluate_answer("Phòng 117.", gold, "current_location")["answer_correct"]
+    # Chỉ nhắc một phần tên phòng nhiều từ -> không đúng.
+    assert not m.evaluate_answer("Phòng French.", "215 French, German, and Dutch", "current_location")[
+        "answer_correct"
+    ]
+    # Quy tắc chỉ áp dụng cho current_location.
+    assert not m.evaluate_answer("Phòng 215.", "215 French, German, and Dutch", "technique")[
+        "answer_correct"
+    ]
+
+
+def test_alias_technique_requires_all_materials():
+    gold = "Gum tempera, ink, and gold on paper"
+    assert not m.alias_match("Vẽ trên giấy", gold, require_all=True)
+    assert m.alias_match("màu keo, mực và vàng trên giấy", gold, require_all=True)
+    assert m.alias_match("dầu trên canvas", "oil on canvas", require_all=True)
+    ev = m.evaluate_answer("Tranh được vẽ bằng chất liệu giấy [IMG-01].", gold, gold_field="technique")
+    assert not ev["answer_correct"]

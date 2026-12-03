@@ -225,17 +225,54 @@ def year_match(answer: str, gold: str) -> bool:
 
 
 def alias_match(
-    answer: str, gold: str, aliases: Mapping[str, Sequence[str]] | None = None
+    answer: str,
+    gold: str,
+    aliases: Mapping[str, Sequence[str]] | None = None,
+    require_all: bool = False,
 ) -> bool:
-    """Bất kỳ cụm EN trong gold có biến thể VI xuất hiện trong câu trả lời."""
+    """Cụm EN "tối đại" trong gold có biến thể VI trong câu trả lời.
+
+    ``require_all=False`` (mặc định, vd. culture "Japan, Edo period" ↔ "Nhật Bản"):
+    chỉ cần một cụm tối đại khớp. ``require_all=True`` (dùng cho ``technique``):
+    phải khớp TẤT CẢ cụm tối đại.
+
+    Cụm tối đại: cụm alias xuất hiện trong gold và không nằm trong một cụm
+    alias dài hơn cũng xuất hiện (vd. gold "oil on canvas" → chỉ xét
+    "oil on canvas", bỏ "oil", "canvas"). Phải khớp TẤT CẢ cụm tối đại: gold
+    "gum tempera, ink, and gold on paper" + câu trả lời chỉ có "giấy" → sai
+    (trước đây khớp bất kỳ cụm nào nên bị tính đúng — phát hiện khi verify).
+    """
     table = load_aliases() if aliases is None else aliases
     a, g = normalize_text(answer), normalize_text(gold)
-    for key, variants in table.items():
-        if not _contains_phrase(g, key):
-            continue
-        if any(_contains_phrase(a, normalize_text(v)) for v in variants):
-            return True
-    return False
+    present = {normalize_text(k): v for k, v in table.items() if _contains_phrase(g, normalize_text(k))}
+    maximal = [
+        k for k in present
+        if not any(o != k and _contains_phrase(o, k) for o in present)
+    ]
+    if not maximal:
+        return False
+    hits = [any(_contains_phrase(a, normalize_text(v)) for v in present[k]) for k in maximal]
+    return all(hits) if require_all else any(hits)
+
+
+_ROOM_RE = re.compile(r"^\s*(\d{1,4}[a-z]?)\s+(.+?)\s*$", re.IGNORECASE)
+
+
+def location_match(answer: str, gold: str) -> bool:
+    """Quy tắc riêng cho ``current_location`` (gold dạng ``"215 French, German, and Dutch"``).
+
+    Đúng nếu câu trả lời chứa **số phòng** (``215``, ``117A``, đứng riêng theo
+    ranh giới từ) HOẶC chứa **toàn bộ tên phòng** (``French, German, and Dutch``,
+    so khớp sau chuẩn hoá). Chỉ nhắc một phần tên (``Medieval Art``) hay nhầm số
+    phòng khác thì KHÔNG đúng. Gold không có dạng ``<số phòng> <tên>`` thì không
+    áp dụng quy tắc (trả ``False``).
+    """
+    m = _ROOM_RE.match(str(gold or ""))
+    if not m:
+        return False
+    number, name = m.group(1), m.group(2)
+    a = normalize_text(answer)
+    return _contains_phrase(a, normalize_text(number)) or contains_match(answer, name)
 
 
 def is_year_gold(gold_field: str | None, gold_answer: str) -> bool:
@@ -253,14 +290,16 @@ def evaluate_answer(
     """Đánh giá một câu trả lời so với gold: contains / token recall / alias / year / correct."""
     contains = contains_match(answer, gold_answer)
     recall = gold_token_recall(answer, gold_answer)
-    alias = alias_match(answer, gold_answer, aliases)
+    alias = alias_match(answer, gold_answer, aliases, require_all=gold_field == "technique")
     year = year_match(answer, gold_answer) if is_year_gold(gold_field, gold_answer) else None
+    location = location_match(answer, gold_answer) if gold_field == "current_location" else None
     return {
         "contains": contains,
         "gold_token_recall": recall,
         "alias_match": alias,
         "year_match": year,
-        "answer_correct": bool(contains or alias or year),
+        "location_match": location,
+        "answer_correct": bool(contains or alias or year or location),
     }
 
 

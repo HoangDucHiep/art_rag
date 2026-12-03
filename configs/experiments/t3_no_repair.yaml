@@ -1,0 +1,9 @@
+# T3 ablation: tắt bước sửa citation tất định (SYSTEM_DESIGN §5.9)
+#   uv run python -m artrag.eval.run_eval --exp t3_no_repair
+eval_run:
+  description: "T3 ablation: tắt sửa citation (citations.repair=false)"
+  task: qa
+  mode: rag
+  split: all
+citations:
+  repair: false

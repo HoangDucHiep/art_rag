@@ -169,6 +169,15 @@ abstain:
   delta: 0.05
   force_on_no_citation: true
 
+# Hậu kiểm citation (SYSTEM_DESIGN §5.9, ghi chú 2026-12-03).
+citations:
+  # Sửa tất định: câu trả lời không từ chối mà thiếu [IMG-xx] thì gắn nhãn theo
+  # tên tranh / tên họa sĩ (duy nhất) xuất hiện trong câu, trước khi áp
+  # force_on_no_citation. Tắt (false) để ablation `t3_no_repair`.
+  repair: true
+  # Ngưỡng rapidfuzz partial_ratio (0-100) cho khớp mờ tên tranh / họa sĩ.
+  repair_min_ratio: 90
+
 context:
   max_tokens: 1500
   max_snippet_words: 120

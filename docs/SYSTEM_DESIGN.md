@@ -426,6 +426,8 @@ Phần user: `BẰNG CHỨNG:\n{context}\n\nCÂU HỎI: {question}\n\nTRẢ LỜ
 5. Nếu không từ chối mà cũng không còn citation hợp lệ nào, và `abstain.force_on_no_citation=true`, thì thay câu trả lời bằng câu từ chối chuẩn với `reason=NO_VALID_CITATION`. Câu trả lời gốc vẫn được giữ trong trace để phân tích.
 6. Trả về danh sách `citations` để UI tô sáng ảnh tương ứng trong gallery.
 
+> **Ghi chú thiết kế 2026-12-03 — sửa citation tất định (`repair_citations`).** Trên dev run `t4_calib` (49 câu), Qwen2.5-3B 4-bit thường trả lời đúng nhưng quên thẻ `[IMG-xx]`; hậu kiểm khoản 5 khi đó thay bằng câu từ chối chuẩn (8/30 câu `answer`, 4/6 câu `correct_premise`), làm hỏng độ phủ dù nội dung đúng. Bổ sung bước **sửa** chạy giữa khoản 4 và 5, chỉ khi câu trả lời không từ chối, không còn citation hợp lệ và `citations.repair=true` (mặc định bật): với từng câu, tìm evidence có **tên tranh** xuất hiện trong câu (chuẩn hóa casefold, bỏ dấu, gộp nháy/khoảng trắng; `rapidfuzz.partial_ratio >= citations.repair_min_ratio`=90, tên >= 4 ký tự) hoặc chuỗi `artwork_id`; nếu không câu nào khớp tên tranh thì dự phòng bằng **tên họa sĩ**, chỉ khi đúng một evidence có họa sĩ đó. Nhãn khớp được gắn cuối câu; không bao giờ tạo nhãn ngoài evidence. Không khớp gì thì giữ nguyên và khoản 5 vẫn áp dụng. Kết quả ghi `trace.citation_repair = {applied, added, matches}`. Ablation: `configs/experiments/t3_no_repair.yaml` (`citations.repair=false`).
+
 ### 5.10 Backend sinh câu trả lời
 Xem 6.3. Lỗi API (rate limit kéo dài, mất mạng) thì trả `abstain_reason=ERROR` cùng thông báo thân thiện, trace ghi chi tiết. Với profile `api`, cấu hình `llm.fallback` có thể chỉ sang backend thứ hai.
 

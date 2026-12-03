@@ -753,16 +753,39 @@ class RAGPipeline:
         citations_fn = self._component("check_citations", check_citations)
         valid_labels = [item.label for item in evidence_items]
         with trace.step("citations") as step:
+            cite_kwargs: dict[str, Any] = {}
+            # Sửa citation tất định (§5.9, 2026-12-03): chỉ truyền tham số khi
+            # bật, để các thành phần thay thế cũ không cần biết tới chúng.
+            if bool(_cfg_get(cfg, "citations.repair", False)):
+                cite_kwargs = {
+                    "repair": True,
+                    "repair_min_ratio": float(
+                        _cfg_get(cfg, "citations.repair_min_ratio", 90) or 90
+                    ),
+                    "repair_refs": [
+                        {
+                            "label": item.label,
+                            "title": getattr(item, "title", "") or "",
+                            "artist": getattr(item, "artist", "") or "",
+                            "artwork_id": getattr(item, "artwork_id", "") or "",
+                        }
+                        for item in evidence_items
+                    ],
+                }
             checked = citations_fn(
                 answer_text,
                 valid_labels=valid_labels,
                 force_on_no_citation=bool(
                     _cfg_get(cfg, "abstain.force_on_no_citation", True)
                 ),
+                **cite_kwargs,
             )
             step.set_info(citations=len(getattr(checked, "citations", []) or []))
         trace.invalid_citations = list(getattr(checked, "invalid_citations", []) or [])
         trace.uncited_sentences = int(getattr(checked, "uncited_sentences", 0) or 0)
+        repair_info = (getattr(checked, "trace", None) or {}).get("citation_repair")
+        if isinstance(repair_info, dict):
+            trace.citation_repair = repair_info
         trace.abstain["post"] = {
             "abstained": bool(getattr(checked, "abstained", False)),
             "reason": str(getattr(checked, "reason", "") or ""),
