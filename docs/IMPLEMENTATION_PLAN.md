@@ -413,7 +413,8 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 ### [x] T8.3 Phân tích lỗi: chọn ≥10 thành công và ≥10 thất bại, chấm tay 30 mẫu groundedness theo rubric. Verify: `docs/report/error_cases.md`.
 - Xong 2026-12-03: `docs/report/error_cases.md` (12 ca thành công, 12 ca thất bại theo nhóm nguyên nhân, 30 mẫu groundedness chấm theo rubric: điểm trung bình 0,70, NLI 0,57, đồng ý 70%). **Lưu ý:** 30 mẫu do trợ lý AI chấm, chưa có người kiểm tra độc lập; điểm từng mẫu ở `results/base/groundedness_manual.json`.
 ### [x] T8.4 README: hướng dẫn tái tạo (cài đặt → tải artefact hoặc build lại từ đầu → chạy app → chạy eval). — xong 2026-12-03 (lệnh đã đối chiếu với `--help` của từng CLI).
-### [ ] T8.5 Notebook nộp bài `notebooks/final_end_to_end.ipynb`: chỉ gọi package (unpack artefact → demo pipeline 5 câu → tải bảng kết quả → mở Gradio). Verify: Restart & Run All chạy hết trên máy local.
+### [x] T8.5 Notebook nộp bài `notebooks/final_end_to_end.ipynb`: chỉ gọi package (unpack artefact → demo pipeline 5 câu → tải bảng kết quả → mở Gradio). Verify: Restart & Run All chạy hết trên máy local.
+- Xong 2026-12-03: `nbconvert --execute` chạy hết 31 ô trên máy local, 0 lỗi (kể cả lỗi bị `section()` nuốt); lượt eval trực tiếp 10 mẫu ghi vào `results_live/` (gitignore). Đã sửa: giải phóng model trước lượt eval (tránh nạp model hai lần gây crash), cài đặt Colab chịu Python mới, kết luận theo số liệu thật. **Chưa chạy trên Colab thật** (cần push GitHub + artifacts.zip trên Drive).
 ### [x] T8.6 Báo cáo (dàn ý: use case, kiến trúc, dữ liệu, phương pháp, thí nghiệm, phân tích lỗi, hạn chế, hướng phát triển).
 - Xong 2026-12-03: `docs/report/REPORT.md` (bản nháp đầy đủ, số liệu lấy từ `results/tables`). Chưa có số đo `t2_rag_api` (Groq).
 
