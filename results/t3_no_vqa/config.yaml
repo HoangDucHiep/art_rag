@@ -1,0 +1,210 @@
+profile: kaggle
+paths:
+  data_dir: ./data
+  results_dir: ./results
+  eval_dir: ./eval
+eval:
+  seed: 42
+  count_per_subtype: 9
+  dev_ratio: 0.3
+  out_file: qa.jsonl
+  groundedness:
+    enabled: false
+    threshold: 0.5
+  visual_count: 200
+  known_item_count: 50
+  visual_out_file: retrieval_visual.jsonl
+  visual_known_item_translate: true
+  group_counts:
+    answerable_content: 25
+    unanswerable_outside: 20
+    unanswerable_missing_attr: 15
+    noisy_false_premise: 20
+    noisy_near_duplicate: 10
+    noisy_question: 10
+  famous_outside_path: src/artrag/eval/famous_outside.yaml
+  outside_max_similarity: 90
+data:
+  cma_type: Painting
+  min_description_chars: 50
+  image_max_side: 512
+  image_quality: 90
+  image_workers: 8
+  image_timeout_s: 30
+  image_max_retries: 3
+  image_backoff_s: 2.0
+  image_user_agent: 'artrag/0.1 (educational RAG project; contact: local)'
+  cma_api_base: https://openaccess-api.clevelandart.org/api/artworks/
+  cma_page_size: 1000
+  cma_timeout_s: 60
+  cma_max_retries: 3
+  cma_backoff_s: 2.0
+  cma_user_agent: 'artrag/0.1 (educational RAG project; contact: local)'
+  chunking:
+    sentence_max_words: 180
+    field_max_words: 250
+    overlap_sentences: 1
+    max_words_per_chunk: 250
+    max_exhibitions: 10
+    strategy_description: sentence
+    strategy_did_you_know: sentence
+    strategy_overview: sentence
+    strategy_provenance: sentence
+    strategy_exhibitions: sentence
+    strategy_artist_bio: sentence
+    semantic_target_words: 120
+    semantic_max_words: 250
+    semantic_min_words: 40
+    item_separator: '; '
+    write_variants: false
+  wiki_search_limit: 10
+  wiki_label_threshold: 88
+  wiki_birth_tolerance: 3
+  wiki_min_interval_s: 0.35
+  wiki_timeout_s: 30
+  wiki_max_retries: 4
+  wiki_backoff_s: 3.0
+  wiki_user_agent: 'artrag/0.1 (educational RAG project; contact: local)'
+  wiki_progress_every: 25
+  wiki_mode: batch
+  wiki_batch_size: 25
+  wiki_extract_batch_size: 20
+  bio_prefer_cma: true
+  bio_min_chars: 40
+index:
+  clip_model: clip
+  text_model: text_embed
+  batch_size: 64
+  batch_size_cpu: 16
+  caption_model: blip_cap
+  caption_max_new_tokens: 30
+  caption_num_beams: 3
+  blip_itm_model: blip_itm
+models:
+  evict_to: cpu
+  clip:
+    devices:
+    - cuda
+  text_embed:
+    devices:
+    - cuda
+  vi2en:
+    devices:
+    - cuda
+  en2vi:
+    devices:
+    - cuda
+  blip_itm:
+    devices:
+    - cuda
+  blip_vqa:
+    devices:
+    - cuda
+  qwen3b:
+    devices:
+    - cuda
+query:
+  translator: vinai
+  clip_template: T1
+  title_boost: 0.15
+  title_threshold: 90
+  enable_title_boost: true
+  translator_instruction: Translate the following Vietnamese question into English.
+    Reply with the translation only, without any explanation.
+retrieval:
+  n_clip: 50
+  n_text: 100
+  top_n: 20
+  fuse: minmax
+  rrf_k: 60
+  bio_propagation: 0.8
+  branch_weights:
+    VISUAL:
+    - 0.6
+    - 0.4
+    CONTENT:
+    - 0.6
+    - 0.4
+    IDENTIFY:
+    - 0.8
+    - 0.2
+    GENERAL:
+    - 0.5
+    - 0.5
+    default_meta:
+    - 0.2
+    - 0.8
+rerank:
+  mode: visual_only
+  w_clip: 0.5
+  w_blip: 0.5
+  batch_size: 8
+evidence:
+  top_k: 3
+  max_snippets: 2
+  vqa: false
+  vqa_low_conf: 0.3
+  vqa_model: blip_vqa
+  vqa_questions_path: configs/vqa_questions.yaml
+  vqa_max_questions: 3
+abstain:
+  enabled: true
+  tau_text: 0.45
+  tau_clip: 0.24
+  tau_img: 0.85
+  delta: 0.05
+  force_on_no_citation: true
+citations:
+  repair: true
+  repair_min_ratio: 90
+context:
+  max_tokens: 1500
+  max_snippet_words: 120
+llm:
+  backend: hf_local
+  model: qwen3b
+  prompt: grounded_vi_v1
+  no_rag_prompt: no_rag_vi
+  gen:
+    max_new_tokens: 256
+    temperature: 0.0
+  fallback: null
+  timeout_s: 60
+  max_retries: 5
+  backoff_s: 1.0
+  cache_dir: llm
+backends:
+  hf_local:
+    type: hf_local
+    model: qwen3b
+  flan_t5:
+    type: flan_t5
+    model: flan_t5
+    en2vi_model: en2vi
+    vi2en_model: vi2en
+    instruction: Answer the question in a short sentence, using only the evidence.
+    label_instruction: Which evidence label does this answer come from? Answer with
+      the label only, for example [IMG-01].
+  groq:
+    type: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    model: qwen/qwen3.8-27b
+    api_key_envs:
+    - GROQ_API_KEY
+    - SECOND_GROQ_API_KEY
+    rpm_limit: 30
+  nim:
+    type: openai_compat
+    base_url: https://integrate.api.nvidia.com/v1
+    model: nvidia/nemotron-3.5-bolt-e4b
+    api_key_envs:
+    - NVIDIA_API_KEY
+    - SECOND_NVIDIA_API_KEY
+    rpm_limit: 40
+vram_budget_mb: 14000
+eval_run:
+  description: 'T3 ablation: bỏ VQA'
+  task: qa
+  mode: rag
+  split: all
+experiment: t3_no_vqa

@@ -1,0 +1,208 @@
+{
+  "qa": {
+    "n": 114,
+    "n_error": 0,
+    "n_scored": 114,
+    "answer": {
+      "n_expected_answer": 68,
+      "n_answered": 46,
+      "coverage": 0.6764705882352942,
+      "contains": 0.5,
+      "gold_token_recall": 0.6043133195307108,
+      "alias_match": 0.10869565217391304,
+      "year_match": 0.6666666666666666,
+      "n_year_items": 15,
+      "answer_correct": 0.6304347826086957,
+      "answer_correct_overall": 0.4264705882352941,
+      "by_field": {
+        "artist_name": {
+          "n": 10,
+          "correct": 9,
+          "answer_correct": 0.9
+        },
+        "date_begin": {
+          "n": 10,
+          "correct": 5,
+          "answer_correct": 0.5
+        },
+        "current_location": {
+          "n": 6,
+          "correct": 3,
+          "answer_correct": 0.5
+        },
+        "prev_owner": {
+          "n": 4,
+          "correct": 0,
+          "answer_correct": 0.0
+        },
+        "technique": {
+          "n": 6,
+          "correct": 3,
+          "answer_correct": 0.5
+        },
+        "culture": {
+          "n": 5,
+          "correct": 4,
+          "answer_correct": 0.8
+        },
+        "artist_bio.birth": {
+          "n": 5,
+          "correct": 5,
+          "answer_correct": 1.0
+        }
+      }
+    },
+    "citation": {
+      "n_eval": 46,
+      "n_with_citation": 46,
+      "citation_precision": 0.7636363636363637,
+      "citation_precision_macro": 0.8333333333333334,
+      "citation_hit": 0.9130434782608695,
+      "total_cited": 55,
+      "invalid_citation_rate": 0.0,
+      "answers_with_invalid_rate": 0.0,
+      "n_invalid": 0
+    },
+    "abstention": {
+      "n": 114,
+      "abstention_accuracy": 0.7280701754385965,
+      "precision": 0.5111111111111111,
+      "recall": 0.71875,
+      "f1": 0.5974025974025974,
+      "tp": 23,
+      "fp": 22,
+      "fn": 9,
+      "tn": 46,
+      "over_abstain_rate": 0.3235294117647059,
+      "premise_abstained": 14,
+      "premise_corrected": 0,
+      "premise_accepted": 0,
+      "by_group": {
+        "answerable_content": {
+          "n": 17,
+          "accuracy": 0.29411764705882354,
+          "abstain_rate": 0.7058823529411765
+        },
+        "answerable_title": {
+          "n": 44,
+          "accuracy": 0.8181818181818182,
+          "abstain_rate": 0.18181818181818182
+        },
+        "noisy_false_premise": {
+          "n": 14,
+          "accuracy": 1.0,
+          "abstain_rate": 1.0
+        },
+        "noisy_near_duplicate": {
+          "n": 7,
+          "accuracy": 0.14285714285714285,
+          "abstain_rate": 0.14285714285714285
+        },
+        "noisy_question": {
+          "n": 7,
+          "accuracy": 0.7142857142857143,
+          "abstain_rate": 0.2857142857142857
+        },
+        "unanswerable_missing_attr": {
+          "n": 11,
+          "accuracy": 0.8181818181818182,
+          "abstain_rate": 0.8181818181818182
+        },
+        "unanswerable_outside": {
+          "n": 14,
+          "accuracy": 0.9285714285714286,
+          "abstain_rate": 0.9285714285714286
+        }
+      }
+    },
+    "groundedness": {
+      "mean": 0.5272727272727272,
+      "n": 55
+    },
+    "performance": {
+      "steps": {
+        "abstain_gate": {
+          "n": 114,
+          "mean": 28.69298245614035,
+          "p50": 28.0,
+          "p95": 31.0
+        },
+        "citations": {
+          "n": 107,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0
+        },
+        "context": {
+          "n": 107,
+          "mean": 0.8411214953271028,
+          "p50": 1.0,
+          "p95": 1.0
+        },
+        "evidence": {
+          "n": 107,
+          "mean": 141.6448598130841,
+          "p50": 109.0,
+          "p95": 306.0
+        },
+        "generate": {
+          "n": 107,
+          "mean": 0.018691588785046728,
+          "p50": 0.0,
+          "p95": 0.0
+        },
+        "prompt": {
+          "n": 107,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0
+        },
+        "query_plan": {
+          "n": 114,
+          "mean": 33.23684210526316,
+          "p50": 36.0,
+          "p95": 40.0
+        },
+        "rerank": {
+          "n": 114,
+          "mean": 143.56140350877192,
+          "p50": 0.0,
+          "p95": 686.35
+        },
+        "retrieve": {
+          "n": 114,
+          "mean": 259.8859649122807,
+          "p50": 263.5,
+          "p95": 279.0
+        }
+      },
+      "total": {
+        "n": 114,
+        "mean": 602.1929824561404,
+        "p50": 440.0,
+        "p95": 1333.35
+      },
+      "vram_peak_mb": 5895.171875
+    },
+    "by_split": {}
+  },
+  "meta": {
+    "exp": "t3_no_repair",
+    "task": "qa",
+    "split": "test",
+    "n": {
+      "qa": 114,
+      "qa_errors": 0
+    },
+    "config_hash": "bef33125b5a90866",
+    "profile": "kaggle",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T3 ablation: tắt sửa citation (citations.repair=false)",
+    "run_date": "2026-12-03T10:06:47",
+    "git_commit": null
+  }
+}

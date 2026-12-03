@@ -1,0 +1,33 @@
+{
+  "exp": "t4_calib",
+  "min_coverage": 0.8,
+  "chosen": {
+    "tau_text": 0.3,
+    "tau_clip": 0.18,
+    "delta": 0.0
+  },
+  "relaxed": false,
+  "metrics": {
+    "abstain_precision": 0.8333333333333334,
+    "abstain_recall": 0.38461538461538464,
+    "abstain_f1": 0.5263157894736842,
+    "coverage": 0.9666666666666667,
+    "answer_correct_overall": 0.4,
+    "over_abstain_rate": 0.03333333333333333,
+    "n_abstained": 1
+  },
+  "default": {
+    "tau_text": 0.45,
+    "tau_clip": 0.24,
+    "delta": 0.05,
+    "abstain_precision": 0.7142857142857143,
+    "abstain_recall": 0.38461538461538464,
+    "abstain_f1": 0.5,
+    "coverage": 0.9333333333333333,
+    "answer_correct_overall": 0.4,
+    "over_abstain_rate": 0.06666666666666667,
+    "n_abstained": 2
+  },
+  "applied": {},
+  "n_grid": 360
+}

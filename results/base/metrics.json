@@ -1,0 +1,252 @@
+{
+  "qa": {
+    "n": 114,
+    "n_error": 0,
+    "n_scored": 114,
+    "answer": {
+      "n_expected_answer": 68,
+      "n_answered": 63,
+      "coverage": 0.9264705882352942,
+      "contains": 0.3968253968253968,
+      "gold_token_recall": 0.518846056941295,
+      "alias_match": 0.14285714285714285,
+      "year_match": 0.625,
+      "n_year_items": 16,
+      "answer_correct": 0.5555555555555556,
+      "answer_correct_overall": 0.5147058823529411,
+      "by_field": {
+        "artist_name": {
+          "n": 11,
+          "correct": 9,
+          "answer_correct": 0.8181818181818182
+        },
+        "date_begin": {
+          "n": 11,
+          "correct": 5,
+          "answer_correct": 0.45454545454545453
+        },
+        "current_location": {
+          "n": 6,
+          "correct": 3,
+          "answer_correct": 0.5
+        },
+        "prev_owner": {
+          "n": 8,
+          "correct": 1,
+          "answer_correct": 0.125
+        },
+        "technique": {
+          "n": 10,
+          "correct": 4,
+          "answer_correct": 0.4
+        },
+        "culture": {
+          "n": 12,
+          "correct": 8,
+          "answer_correct": 0.6666666666666666
+        },
+        "artist_bio.birth": {
+          "n": 5,
+          "correct": 5,
+          "answer_correct": 1.0
+        }
+      }
+    },
+    "citation": {
+      "n_eval": 65,
+      "n_with_citation": 65,
+      "citation_precision": 0.7638888888888888,
+      "citation_precision_macro": 0.8051282051282052,
+      "citation_hit": 0.8461538461538461,
+      "total_cited": 72,
+      "invalid_citation_rate": 0.0,
+      "answers_with_invalid_rate": 0.0,
+      "n_invalid": 0
+    },
+    "abstention": {
+      "n": 114,
+      "abstention_accuracy": 0.7982456140350878,
+      "precision": 0.7619047619047619,
+      "recall": 0.5,
+      "f1": 0.6037735849056604,
+      "tp": 16,
+      "fp": 5,
+      "fn": 16,
+      "tn": 63,
+      "over_abstain_rate": 0.07352941176470588,
+      "premise_abstained": 12,
+      "premise_corrected": 0,
+      "premise_accepted": 2,
+      "by_group": {
+        "answerable_content": {
+          "n": 17,
+          "accuracy": 0.7647058823529411,
+          "abstain_rate": 0.23529411764705882
+        },
+        "answerable_title": {
+          "n": 44,
+          "accuracy": 0.9772727272727273,
+          "abstain_rate": 0.022727272727272728
+        },
+        "noisy_false_premise": {
+          "n": 14,
+          "accuracy": 0.8571428571428571,
+          "abstain_rate": 0.8571428571428571
+        },
+        "noisy_near_duplicate": {
+          "n": 7,
+          "accuracy": 0.0,
+          "abstain_rate": 0.0
+        },
+        "noisy_question": {
+          "n": 7,
+          "accuracy": 1.0,
+          "abstain_rate": 0.0
+        },
+        "unanswerable_missing_attr": {
+          "n": 11,
+          "accuracy": 0.45454545454545453,
+          "abstain_rate": 0.45454545454545453
+        },
+        "unanswerable_outside": {
+          "n": 14,
+          "accuracy": 0.7857142857142857,
+          "abstain_rate": 0.7857142857142857
+        }
+      }
+    },
+    "groundedness": {
+      "mean": 0.49382716049382713,
+      "n": 81
+    },
+    "performance": {
+      "steps": {
+        "abstain_gate": {
+          "n": 114,
+          "mean": 27.833333333333332,
+          "p50": 27.0,
+          "p95": 31.0
+        },
+        "citations": {
+          "n": 107,
+          "mean": 0.009345794392523364,
+          "p50": 0.0,
+          "p95": 0.0
+        },
+        "context": {
+          "n": 107,
+          "mean": 31.626168224299064,
+          "p50": 31.0,
+          "p95": 42.0
+        },
+        "evidence": {
+          "n": 107,
+          "mean": 375.1775700934579,
+          "p50": 103.0,
+          "p95": 814.4000000000001
+        },
+        "generate": {
+          "n": 107,
+          "mean": 4737.7009345794395,
+          "p50": 4212.0,
+          "p95": 8710.500000000004
+        },
+        "prompt": {
+          "n": 107,
+          "mean": 0.009345794392523364,
+          "p50": 0.0,
+          "p95": 0.0
+        },
+        "query_plan": {
+          "n": 114,
+          "mean": 764.4298245614035,
+          "p50": 362.5,
+          "p95": 637.8
+        },
+        "rerank": {
+          "n": 114,
+          "mean": 235.2017543859649,
+          "p50": 0.0,
+          "p95": 684.15
+        },
+        "retrieve": {
+          "n": 114,
+          "mean": 510.5438596491228,
+          "p50": 256.0,
+          "p95": 284.35
+        }
+      },
+      "total": {
+        "n": 114,
+        "mean": 6370.359649122807,
+        "p50": 5250.0,
+        "p95": 10106.15
+      },
+      "vram_peak_mb": 5360.89013671875
+    },
+    "by_split": {}
+  },
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.3142857142857143,
+    "recall_at_5": 0.5657142857142857,
+    "recall_at_10": 0.64,
+    "mrr": 0.4293934325878453,
+    "precision_at_5": 0.11314285714285714,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.34285714285714286,
+        "recall_at_5": 0.6285714285714286,
+        "recall_at_10": 0.7142857142857143,
+        "mrr": 0.48005668934240364,
+        "precision_at_5": 0.12571428571428572
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.30714285714285716,
+        "recall_at_5": 0.55,
+        "recall_at_10": 0.6214285714285714,
+        "mrr": 0.41672761839920575,
+        "precision_at_5": 0.11
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.3142857142857143,
+        "recall_at_5": 0.5657142857142857,
+        "recall_at_10": 0.64,
+        "mrr": 0.4293934325878453,
+        "precision_at_5": 0.11314285714285714
+      }
+    },
+    "latency_ms": {
+      "p50": 1448.380029999953,
+      "p95": 1634.837010600063,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "base",
+    "task": "both",
+    "split": "test",
+    "n": {
+      "qa": 114,
+      "qa_errors": 0,
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "f25b5e19c2f2300d",
+    "profile": "kaggle",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "Baseline: full grounded RAG, cấu hình mặc định (Qwen local, rerank BLIP-ITM)",
+    "run_date": "2026-12-03T08:37:40",
+    "git_commit": null
+  }
+}

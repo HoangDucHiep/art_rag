@@ -1,0 +1,208 @@
+{
+  "qa": {
+    "n": 49,
+    "n_error": 0,
+    "n_scored": 49,
+    "answer": {
+      "n_expected_answer": 30,
+      "n_answered": 30,
+      "coverage": 1.0,
+      "contains": 0.23333333333333334,
+      "gold_token_recall": 0.3491269841269841,
+      "alias_match": 0.16666666666666666,
+      "year_match": 0.5714285714285714,
+      "n_year_items": 7,
+      "answer_correct": 0.4,
+      "answer_correct_overall": 0.4,
+      "by_field": {
+        "artist_name": {
+          "n": 4,
+          "correct": 3,
+          "answer_correct": 0.75
+        },
+        "date_begin": {
+          "n": 2,
+          "correct": 0,
+          "answer_correct": 0.0
+        },
+        "current_location": {
+          "n": 5,
+          "correct": 1,
+          "answer_correct": 0.2
+        },
+        "prev_owner": {
+          "n": 5,
+          "correct": 0,
+          "answer_correct": 0.0
+        },
+        "technique": {
+          "n": 5,
+          "correct": 1,
+          "answer_correct": 0.2
+        },
+        "culture": {
+          "n": 4,
+          "correct": 3,
+          "answer_correct": 0.75
+        },
+        "artist_bio.birth": {
+          "n": 5,
+          "correct": 4,
+          "answer_correct": 0.8
+        }
+      }
+    },
+    "citation": {
+      "n_eval": 34,
+      "n_with_citation": 34,
+      "citation_precision": 0.6666666666666666,
+      "citation_precision_macro": 0.7058823529411765,
+      "citation_hit": 0.7647058823529411,
+      "total_cited": 39,
+      "invalid_citation_rate": 0.0,
+      "answers_with_invalid_rate": 0.0,
+      "n_invalid": 0
+    },
+    "abstention": {
+      "n": 49,
+      "abstention_accuracy": 0.7551020408163265,
+      "precision": 1.0,
+      "recall": 0.38461538461538464,
+      "f1": 0.5555555555555556,
+      "tp": 5,
+      "fp": 0,
+      "fn": 8,
+      "tn": 30,
+      "over_abstain_rate": 0.0,
+      "premise_abstained": 2,
+      "premise_corrected": 0,
+      "premise_accepted": 4,
+      "by_group": {
+        "answerable_content": {
+          "n": 8,
+          "accuracy": 1.0,
+          "abstain_rate": 0.0
+        },
+        "answerable_title": {
+          "n": 19,
+          "accuracy": 1.0,
+          "abstain_rate": 0.0
+        },
+        "noisy_false_premise": {
+          "n": 6,
+          "accuracy": 0.3333333333333333,
+          "abstain_rate": 0.3333333333333333
+        },
+        "noisy_near_duplicate": {
+          "n": 3,
+          "accuracy": 0.0,
+          "abstain_rate": 0.0
+        },
+        "noisy_question": {
+          "n": 3,
+          "accuracy": 1.0,
+          "abstain_rate": 0.0
+        },
+        "unanswerable_missing_attr": {
+          "n": 4,
+          "accuracy": 0.0,
+          "abstain_rate": 0.0
+        },
+        "unanswerable_outside": {
+          "n": 6,
+          "accuracy": 0.8333333333333334,
+          "abstain_rate": 0.8333333333333334
+        }
+      }
+    },
+    "groundedness": {
+      "mean": null,
+      "n": 0
+    },
+    "performance": {
+      "steps": {
+        "abstain_gate": {
+          "n": 49,
+          "mean": 83.73469387755102,
+          "p50": 66.0,
+          "p95": 169.60000000000005
+        },
+        "citations": {
+          "n": 49,
+          "mean": 1.3265306122448979,
+          "p50": 0.0,
+          "p95": 5.200000000000003
+        },
+        "context": {
+          "n": 49,
+          "mean": 91.40816326530613,
+          "p50": 96.0,
+          "p95": 241.60000000000005
+        },
+        "evidence": {
+          "n": 49,
+          "mean": 1896.5102040816328,
+          "p50": 765.0,
+          "p95": 4387.400000000001
+        },
+        "generate": {
+          "n": 49,
+          "mean": 5545.183673469388,
+          "p50": 0.0,
+          "p95": 29.000000000000057
+        },
+        "prompt": {
+          "n": 49,
+          "mean": 4.204081632653061,
+          "p50": 1.0,
+          "p95": 6.600000000000001
+        },
+        "query_plan": {
+          "n": 49,
+          "mean": 251.20408163265307,
+          "p50": 122.0,
+          "p95": 292.20000000000005
+        },
+        "rerank": {
+          "n": 49,
+          "mean": 8485.224489795919,
+          "p50": 0.0,
+          "p95": 57939.40000000002
+        },
+        "retrieve": {
+          "n": 49,
+          "mean": 4826.081632653061,
+          "p50": 2597.0,
+          "p95": 8980.6
+        }
+      },
+      "total": {
+        "n": 49,
+        "mean": 21192.061224489797,
+        "p50": 3840.0,
+        "p95": 127297.60000000003
+      },
+      "vram_peak_mb": 3040.9541015625
+    },
+    "by_split": {}
+  },
+  "meta": {
+    "exp": "t4_calib",
+    "task": "qa",
+    "split": "dev",
+    "n": {
+      "qa": 49,
+      "qa_errors": 0
+    },
+    "config_hash": "b593ac6fd4499f96",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T4 hiệu chỉnh ngưỡng offline: tín hiệu cổng + câu trả lời không gate (dev)",
+    "run_date": "2026-12-03T16:17:04",
+    "git_commit": "5392d78"
+  }
+}

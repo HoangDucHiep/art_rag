@@ -1,0 +1,208 @@
+{
+  "qa": {
+    "n": 114,
+    "n_error": 0,
+    "n_scored": 114,
+    "answer": {
+      "n_expected_answer": 68,
+      "n_answered": 63,
+      "coverage": 0.9264705882352942,
+      "contains": 0.4126984126984127,
+      "gold_token_recall": 0.48946208112874784,
+      "alias_match": 0.1746031746031746,
+      "year_match": 0.625,
+      "n_year_items": 16,
+      "answer_correct": 0.6031746031746031,
+      "answer_correct_overall": 0.5588235294117647,
+      "by_field": {
+        "artist_name": {
+          "n": 11,
+          "correct": 9,
+          "answer_correct": 0.8181818181818182
+        },
+        "date_begin": {
+          "n": 11,
+          "correct": 5,
+          "answer_correct": 0.45454545454545453
+        },
+        "current_location": {
+          "n": 6,
+          "correct": 5,
+          "answer_correct": 0.8333333333333334
+        },
+        "prev_owner": {
+          "n": 8,
+          "correct": 0,
+          "answer_correct": 0.0
+        },
+        "technique": {
+          "n": 10,
+          "correct": 4,
+          "answer_correct": 0.4
+        },
+        "culture": {
+          "n": 12,
+          "correct": 10,
+          "answer_correct": 0.8333333333333334
+        },
+        "artist_bio.birth": {
+          "n": 5,
+          "correct": 5,
+          "answer_correct": 1.0
+        }
+      }
+    },
+    "citation": {
+      "n_eval": 64,
+      "n_with_citation": 64,
+      "citation_precision": 0.7941176470588235,
+      "citation_precision_macro": 0.828125,
+      "citation_hit": 0.84375,
+      "total_cited": 68,
+      "invalid_citation_rate": 0.0,
+      "answers_with_invalid_rate": 0.0,
+      "n_invalid": 0
+    },
+    "abstention": {
+      "n": 114,
+      "abstention_accuracy": 0.7894736842105263,
+      "precision": 0.7368421052631579,
+      "recall": 0.4375,
+      "f1": 0.5490196078431372,
+      "tp": 14,
+      "fp": 5,
+      "fn": 18,
+      "tn": 63,
+      "over_abstain_rate": 0.07352941176470588,
+      "premise_abstained": 13,
+      "premise_corrected": 0,
+      "premise_accepted": 1,
+      "by_group": {
+        "answerable_content": {
+          "n": 17,
+          "accuracy": 0.7647058823529411,
+          "abstain_rate": 0.23529411764705882
+        },
+        "answerable_title": {
+          "n": 44,
+          "accuracy": 0.9772727272727273,
+          "abstain_rate": 0.022727272727272728
+        },
+        "noisy_false_premise": {
+          "n": 14,
+          "accuracy": 0.9285714285714286,
+          "abstain_rate": 0.9285714285714286
+        },
+        "noisy_near_duplicate": {
+          "n": 7,
+          "accuracy": 0.0,
+          "abstain_rate": 0.0
+        },
+        "noisy_question": {
+          "n": 7,
+          "accuracy": 1.0,
+          "abstain_rate": 0.0
+        },
+        "unanswerable_missing_attr": {
+          "n": 11,
+          "accuracy": 0.2727272727272727,
+          "abstain_rate": 0.2727272727272727
+        },
+        "unanswerable_outside": {
+          "n": 14,
+          "accuracy": 0.7857142857142857,
+          "abstain_rate": 0.7857142857142857
+        }
+      }
+    },
+    "groundedness": {
+      "mean": 0.5548780487804879,
+      "n": 82
+    },
+    "performance": {
+      "steps": {
+        "abstain_gate": {
+          "n": 114,
+          "mean": 29.149122807017545,
+          "p50": 29.0,
+          "p95": 32.0
+        },
+        "citations": {
+          "n": 107,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0
+        },
+        "context": {
+          "n": 107,
+          "mean": 33.47663551401869,
+          "p50": 33.0,
+          "p95": 43.0
+        },
+        "evidence": {
+          "n": 107,
+          "mean": 141.0467289719626,
+          "p50": 108.0,
+          "p95": 300.7
+        },
+        "generate": {
+          "n": 107,
+          "mean": 3392.8971962616824,
+          "p50": 2870.0,
+          "p95": 6325.300000000001
+        },
+        "prompt": {
+          "n": 107,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0
+        },
+        "query_plan": {
+          "n": 114,
+          "mean": 33.37719298245614,
+          "p50": 36.0,
+          "p95": 39.349999999999994
+        },
+        "rerank": {
+          "n": 114,
+          "mean": 142.02631578947367,
+          "p50": 0.0,
+          "p95": 679.35
+        },
+        "retrieve": {
+          "n": 114,
+          "mean": 265.14912280701753,
+          "p50": 264.0,
+          "p95": 278.35
+        }
+      },
+      "total": {
+        "n": 114,
+        "mean": 3821.6403508771928,
+        "p50": 3251.0,
+        "p95": 7051.449999999994
+      },
+      "vram_peak_mb": 5895.171875
+    },
+    "by_split": {}
+  },
+  "meta": {
+    "exp": "t3_prompt_v2",
+    "task": "qa",
+    "split": "test",
+    "n": {
+      "qa": 114,
+      "qa_errors": 0
+    },
+    "config_hash": "2ff4eb8183a16699",
+    "profile": "kaggle",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T3 ablation: prompt grounded_vi_v2_fewshot",
+    "run_date": "2026-12-03T10:16:47",
+    "git_commit": null
+  }
+}

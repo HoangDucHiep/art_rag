@@ -1,0 +1,63 @@
+{
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.11428571428571428,
+    "recall_at_5": 0.26857142857142857,
+    "recall_at_10": 0.3314285714285714,
+    "mrr": 0.1856220801093521,
+    "precision_at_5": 0.05371428571428571,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.08571428571428572,
+        "recall_at_5": 0.14285714285714285,
+        "recall_at_10": 0.2,
+        "mrr": 0.12780850530477209,
+        "precision_at_5": 0.02857142857142857
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.12142857142857143,
+        "recall_at_5": 0.3,
+        "recall_at_10": 0.36428571428571427,
+        "mrr": 0.2000754738104971,
+        "precision_at_5": 0.06000000000000002
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.11428571428571428,
+        "recall_at_5": 0.26857142857142857,
+        "recall_at_10": 0.3314285714285714,
+        "mrr": 0.1856220801093521,
+        "precision_at_5": 0.05371428571428571
+      }
+    },
+    "latency_ms": {
+      "p50": 12731.36410000734,
+      "p95": 15091.662539995741,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "t1_clip_blip_70_30",
+    "task": "retrieval",
+    "split": "test",
+    "n": {
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "4e399d5e3072d528",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T1: CLIP + BLIP-ITM rerank, w_clip=0.7, w_blip=0.3",
+    "run_date": "2026-12-03T13:45:16",
+    "git_commit": "d1f087e"
+  }
+}

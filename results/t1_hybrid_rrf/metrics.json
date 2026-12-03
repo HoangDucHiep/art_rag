@@ -1,0 +1,63 @@
+{
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.22285714285714286,
+    "recall_at_5": 0.4057142857142857,
+    "recall_at_10": 0.5314285714285715,
+    "mrr": 0.31881062008941013,
+    "precision_at_5": 0.08114285714285703,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.2571428571428571,
+        "recall_at_5": 0.45714285714285713,
+        "recall_at_10": 0.5428571428571428,
+        "mrr": 0.3538699431221497,
+        "precision_at_5": 0.09142857142857144
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.21428571428571427,
+        "recall_at_5": 0.39285714285714285,
+        "recall_at_10": 0.5285714285714286,
+        "mrr": 0.31004578933122506,
+        "precision_at_5": 0.07857142857142851
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.22285714285714286,
+        "recall_at_5": 0.4057142857142857,
+        "recall_at_10": 0.5314285714285715,
+        "mrr": 0.31881062008941013,
+        "precision_at_5": 0.08114285714285703
+      }
+    },
+    "latency_ms": {
+      "p50": 1040.1249999995343,
+      "p95": 1342.366749997018,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "t1_hybrid_rrf",
+    "task": "retrieval",
+    "split": "test",
+    "n": {
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "0ada6d0d13a89cc4",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T1: hybrid CLIP + BGE-M3, hợp nhất RRF",
+    "run_date": "2026-12-03T13:07:17",
+    "git_commit": "d1f087e"
+  }
+}

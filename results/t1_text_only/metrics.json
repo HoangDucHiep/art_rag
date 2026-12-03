@@ -1,0 +1,63 @@
+{
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.33714285714285713,
+    "recall_at_5": 0.5028571428571429,
+    "recall_at_10": 0.5542857142857143,
+    "mrr": 0.41538386365679525,
+    "precision_at_5": 0.1005714285714284,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.5714285714285714,
+        "recall_at_5": 0.6857142857142857,
+        "recall_at_10": 0.7714285714285715,
+        "mrr": 0.6362634486547529,
+        "precision_at_5": 0.13714285714285718
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.2785714285714286,
+        "recall_at_5": 0.45714285714285713,
+        "recall_at_10": 0.5,
+        "mrr": 0.3601639674073058,
+        "precision_at_5": 0.09142857142857133
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.33714285714285713,
+        "recall_at_5": 0.5028571428571429,
+        "recall_at_10": 0.5542857142857143,
+        "mrr": 0.41538386365679525,
+        "precision_at_5": 0.1005714285714284
+      }
+    },
+    "latency_ms": {
+      "p50": 875.657999975374,
+      "p95": 1127.4867100059055,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "t1_text_only",
+    "task": "retrieval",
+    "split": "test",
+    "n": {
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "bfba06900b68249f",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T1: chỉ nhánh BGE-M3 (text-only)",
+    "run_date": "2026-12-03T13:00:31",
+    "git_commit": "d1f087e"
+  }
+}

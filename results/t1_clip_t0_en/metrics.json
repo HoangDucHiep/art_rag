@@ -1,0 +1,63 @@
+{
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.10285714285714286,
+    "recall_at_5": 0.2571428571428571,
+    "recall_at_10": 0.32,
+    "mrr": 0.1794695844379119,
+    "precision_at_5": 0.05142857142857143,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.08571428571428572,
+        "recall_at_5": 0.17142857142857143,
+        "recall_at_10": 0.17142857142857143,
+        "mrr": 0.12043168323041864,
+        "precision_at_5": 0.03428571428571429
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.10714285714285714,
+        "recall_at_5": 0.2785714285714286,
+        "recall_at_10": 0.35714285714285715,
+        "mrr": 0.19422905973978516,
+        "precision_at_5": 0.055714285714285744
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.10285714285714286,
+        "recall_at_5": 0.2571428571428571,
+        "recall_at_10": 0.32,
+        "mrr": 0.1794695844379119,
+        "precision_at_5": 0.05142857142857143
+      }
+    },
+    "latency_ms": {
+      "p50": 958.5724000062328,
+      "p95": 1438.9846100064462,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "t1_clip_t0_en",
+    "task": "retrieval",
+    "split": "test",
+    "n": {
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "f58b621a47ed4387",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T1: CLIP-only, template T0, truy vấn EN",
+    "run_date": "2026-12-03T12:26:19",
+    "git_commit": "3dc3689"
+  }
+}
