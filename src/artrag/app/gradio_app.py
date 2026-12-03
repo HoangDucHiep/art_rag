@@ -24,6 +24,7 @@ import threading
 from typing import Any, Callable, Mapping, Sequence
 
 from artrag.app import render
+from artrag.app.tools import LANG_CHOICES, TEMPLATE_CHOICES, ImageTools
 from artrag.config import Config, deep_merge, load_config, paths
 
 #: Backend trong config → nhãn hiển thị trong dropdown.
@@ -100,6 +101,10 @@ def weight_presets(cfg: Any) -> dict[str, tuple[float, float]]:
     return dict(DEFAULT_WEIGHT_PRESETS)
 
 
+def _tool_error(exc: BaseException) -> str:
+    return f"❌ {type(exc).__name__}: {str(exc)[:300]}"
+
+
 def _error_status(exc: BaseException) -> str:
     return f"❌ Lỗi khi xử lý: {type(exc).__name__}: {str(exc)[:300]}. Hãy thử lại hoặc đổi backend."
 
@@ -111,6 +116,7 @@ class AppService:
         self,
         cfg: Any,
         pipeline_factory: Callable[[Any, str], Any] | None = None,
+        tool_components: Mapping[str, Callable[..., Any]] | None = None,
     ) -> None:
         self.cfg = cfg
         self.backends = available_backends(cfg)
@@ -119,26 +125,35 @@ class AppService:
         self._custom_factory = pipeline_factory is not None
         self._pipelines: dict[str, Any] = {}
         self._registry: Any = None
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()  # bảo vệ registry
+        self._pipeline_lock = threading.Lock()  # bảo vệ dict pipeline (factory gọi get_registry)
         try:
             self.resolver = render.make_image_resolver(paths(cfg).images)
         except Exception:  # noqa: BLE001 - config thiếu paths thì không có ảnh
             self.resolver = render.make_image_resolver(".")
+        # Tab Tìm kiếm ảnh / Caption & VQA dùng CHUNG registry với pipeline.
+        self.tools = ImageTools(cfg, self.get_registry, tool_components)
+
+    def get_registry(self) -> Any:
+        """`ModelRegistry` duy nhất của app (tạo lazy, dùng chung mọi tab)."""
+        with self._lock:
+            if self._registry is None:
+                from artrag.registry import create_registry  # noqa: PLC0415
+
+                self._registry = create_registry(self.cfg)
+            return self._registry
 
     # -- pipeline ---------------------------------------------------------
     def _default_factory(self, cfg: Any, backend: str) -> Any:
         from artrag.pipeline.rag import RAGPipeline  # noqa: PLC0415
-        from artrag.registry import create_registry  # noqa: PLC0415
-
-        if self._registry is None:
-            self._registry = create_registry(cfg)
+        registry = self.get_registry()
         raw = cfg.raw if isinstance(cfg, Config) else dict(cfg)
         merged = Config(deep_merge(raw, {"llm": {"backend": backend}}))
-        return RAGPipeline(merged, registry=self._registry)
+        return RAGPipeline(merged, registry=registry)
 
     def pipeline_for(self, backend: str) -> Any:
         """Pipeline của một backend (dựng lazy, một lần)."""
-        with self._lock:
+        with self._pipeline_lock:
             if backend not in self._pipelines:
                 self._pipelines[backend] = self._factory(self.cfg, backend)
             return self._pipelines[backend]
@@ -156,6 +171,70 @@ class AppService:
             return registry.stats()
         except Exception as exc:  # noqa: BLE001
             return {"error": f"{type(exc).__name__}: {exc}"}
+
+
+    # -- tab Tìm kiếm ảnh (§7.2) -----------------------------------------
+    def search(
+        self, query: str, k: int, template: str, lang: str, n: int, preset: str
+    ) -> tuple[Any, ...]:
+        """Nút Tìm: ``(lưới CLIP, lưới CLIP+BLIP, latency CLIP, latency rerank, chi tiết)``."""
+        weights = self.presets.get(preset) or next(iter(self.presets.values()))
+        try:
+            res = self.tools.search(query, k, template, lang, n, weights)
+        except Exception as exc:  # noqa: BLE001 - UI không được sập
+            return ([], [], _tool_error(exc), "", {})
+        clip_info = render.latency_text(res["latency"]["clip"], f"CLIP: {res['clip_text']}")
+        blip_info = render.latency_text(
+            res["latency"]["rerank"], f"top-{int(n)}, w_clip/w_blip={weights[0]}/{weights[1]}"
+        )
+        if res["warning"]:
+            blip_info = f"⚠️ {res['warning']}"
+        detail = {
+            "english": res["english"], "clip_text": res["clip_text"],
+            "latency_ms": res["latency"], "clip": res["clip"], "rerank": res["rerank"],
+        }
+        return (
+            render.search_gallery_items(res["clip"]),
+            render.search_gallery_items(res["rerank"]),
+            clip_info, blip_info, detail,
+        )
+
+    # -- tab Caption & VQA (§7.3) ----------------------------------------
+    def caption(
+        self, kb_choice: Any, upload: Any, mode: str, max_new_tokens: int, temperature: float
+    ) -> tuple[Any, ...]:
+        """Nút Caption: ``(caption, thông tin thời gian/tham số, ảnh xem trước)``."""
+        try:
+            gen = render.caption_gen_params(mode, max_new_tokens, temperature)
+            res = self.tools.caption(kb_choice, upload, gen)
+        except Exception as exc:  # noqa: BLE001
+            return ("", _tool_error(exc), None)
+        info = f"⏱ {res['ms']} ms · tham số: {res['params']}"
+        return (res["caption"], info, res["path"])
+
+    def vqa(
+        self, kb_choice: Any, upload: Any, question: str, max_new_tokens: int,
+        state: Mapping[str, Any] | None,
+    ) -> tuple[Any, ...]:
+        """Nút Hỏi ảnh: ``(bảng lịch sử, câu trả lời, trạng thái, state)``.
+
+        State ``{"key", "items"}``; đổi ảnh thì lịch sử tự reset.
+        """
+        state = dict(state or {"key": None, "items": []})
+        try:
+            res = self.tools.vqa(kb_choice, upload, question, max_new_tokens)
+        except Exception as exc:  # noqa: BLE001
+            return (render.vqa_history_rows(state.get("items")), "", _tool_error(exc), state)
+        items = list(state.get("items") or []) if state.get("key") == res["key"] else []
+        items.append({k: res[k] for k in ("q", "a", "conf", "ms")})
+        new_state = {"key": res["key"], "items": items}
+        status = f"⏱ {res['ms']} ms · độ tin cậy {res['conf']:.2f}"
+        return (render.vqa_history_rows(items), res["a"], status, new_state)
+
+    @staticmethod
+    def reset_vqa() -> tuple[Any, ...]:
+        """Đổi ảnh: xoá lịch sử VQA. Trả ``(state, bảng, câu trả lời, trạng thái)``."""
+        return ({"key": None, "items": []}, [], "", "")
 
     # -- hiển thị ---------------------------------------------------------
     def view(self, question: str, response: Mapping[str, Any]) -> tuple[Any, ...]:
@@ -254,12 +333,16 @@ def source_markdown(meta: Sequence[Mapping[str, Any]], index: int | None) -> str
 # ---------------------------------------------------------------------------
 
 
-def build_app(cfg: Any = None, pipeline_factory: Callable[[Any, str], Any] | None = None):
+def build_app(
+    cfg: Any = None,
+    pipeline_factory: Callable[[Any, str], Any] | None = None,
+    tool_components: Mapping[str, Callable[..., Any]] | None = None,
+):
     """Dựng `gr.Blocks`; pipeline chỉ được nạp khi có câu hỏi đầu tiên."""
     import gradio as gr  # noqa: PLC0415
 
     cfg = cfg if cfg is not None else load_config()
-    service = AppService(cfg, pipeline_factory)
+    service = AppService(cfg, pipeline_factory, tool_components)
     default_backend = BACKEND_LABELS.get(
         str(_cfg_get(cfg, "llm.backend", "hf_local")), next(iter(service.backends))
     )
@@ -340,9 +423,73 @@ def build_app(cfg: Any = None, pipeline_factory: Callable[[Any, str], Any] | Non
                     api_name=False,
                 )
             with gr.Tab("Tìm kiếm ảnh"):
-                gr.Markdown("Sẽ làm ở T7.2.")
+                with gr.Row():
+                    s_query = gr.Textbox(label="Truy vấn (VI hoặc EN)", lines=2,
+                                         placeholder="Ví dụ: cảnh biển lúc hoàng hôn")
+                    s_lang = gr.Radio(list(LANG_CHOICES), value="auto", label="Ngôn ngữ truy vấn")
+                with gr.Row():
+                    s_k = gr.Slider(1, 12, value=6, step=1, label="K (số ảnh hiển thị)")
+                    s_n = gr.Slider(10, 50, value=int(_cfg_get(cfg, "retrieval.top_n", 20)), step=5,
+                                    label="N (số ứng viên cho BLIP-ITM)")
+                    s_template = gr.Dropdown(list(TEMPLATE_CHOICES), value="T1", label="Template CLIP")
+                    s_preset = gr.Dropdown(preset_names, value=_closest_preset(service.presets, cfg),
+                                           label="Trọng số CLIP/BLIP")
+                s_btn = gr.Button("Tìm", variant="primary")
+                with gr.Row():
+                    with gr.Column():
+                        gr.Markdown("### Chỉ CLIP")
+                        s_clip_info = gr.Markdown()
+                        s_clip_gal = gr.Gallery(label="CLIP-only", columns=3, height=420)
+                    with gr.Column():
+                        gr.Markdown("### CLIP + BLIP-ITM (rerank)")
+                        s_blip_info = gr.Markdown()
+                        s_blip_gal = gr.Gallery(label="CLIP + BLIP-ITM", columns=3, height=420)
+                with gr.Accordion("Chi tiết", open=False):
+                    s_json = gr.JSON(label="Điểm và latency")
+                s_in = [s_query, s_k, s_template, s_lang, s_n, s_preset]
+                s_out = [s_clip_gal, s_blip_gal, s_clip_info, s_blip_info, s_json]
+                s_btn.click(service.search, s_in, s_out, api_name="search")
+                s_query.submit(service.search, s_in, s_out, api_name=False)
             with gr.Tab("Caption & VQA"):
-                gr.Markdown("Sẽ làm ở T7.2.")
+                vqa_state = gr.State({"key": None, "items": []})
+                with gr.Row():
+                    with gr.Column():
+                        c_kb = gr.Dropdown(service.tools.choices(), value=None, filterable=True,
+                                           allow_custom_value=True,
+                                           label="Chọn ảnh trong kho (mã hoặc tiêu đề)")
+                        c_upload = gr.Image(label="Hoặc tải ảnh lên (ưu tiên hơn ảnh trong kho)",
+                                            type="filepath", height=240)
+                        c_preview = gr.Image(label="Ảnh đang dùng", interactive=False, height=240)
+                        c_mode = gr.Radio(list(render.CAPTION_MODES), value="beam 3", label="Decoding")
+                        c_tokens = gr.Slider(5, 60, value=int(_cfg_get(cfg, "index.caption_max_new_tokens", 30)),
+                                             step=1, label="max_new_tokens")
+                        c_temp = gr.Slider(0.0, 1.5, value=0.0, step=0.1,
+                                           label="temperature (>0 bật sampling, bỏ qua beam)")
+                        c_btn = gr.Button("Caption", variant="primary")
+                    with gr.Column():
+                        c_caption = gr.Textbox(label="Caption", lines=2, interactive=False)
+                        c_info = gr.Markdown()
+                        gr.Markdown("### Hỏi đáp trên ảnh (VQA)")
+                        v_question = gr.Textbox(label="Câu hỏi (tiếng Anh cho BLIP-VQA)", lines=1,
+                                                placeholder="What is the main color?")
+                        v_btn = gr.Button("Hỏi ảnh")
+                        v_answer = gr.Textbox(label="Trả lời", interactive=False)
+                        v_status = gr.Markdown()
+                        v_df = gr.Dataframe(headers=render.VQA_HEADERS, label="Lịch sử VQA của ảnh này",
+                                            interactive=False, wrap=True)
+                c_btn.click(service.caption, [c_kb, c_upload, c_mode, c_tokens, c_temp],
+                            [c_caption, c_info, c_preview], api_name="caption")
+                v_in = [c_kb, c_upload, v_question, c_tokens, vqa_state]
+                v_out = [v_df, v_answer, v_status, vqa_state]
+                v_btn.click(service.vqa, v_in, v_out, api_name="vqa")
+                v_question.submit(service.vqa, v_in, v_out, api_name=False)
+                # Đổi ảnh (chọn kho hoặc upload) → xoá lịch sử VQA.
+                c_kb.change(lambda choice: service.tools.preview(choice), [c_kb], [c_preview],
+                            api_name=False)
+                c_upload.change(lambda path: path, [c_upload], [c_preview], api_name=False)
+                for trigger in (c_kb.change, c_upload.change):
+                    trigger(service.reset_vqa, None, [vqa_state, v_df, v_answer, v_status],
+                            api_name=False)
             with gr.Tab("Hệ thống"):
                 gr.Markdown("Sẽ làm ở T7.3.")
         demo.queue(default_concurrency_limit=1)

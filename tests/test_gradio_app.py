@@ -123,3 +123,128 @@ def test_source_markdown():
     meta = [{"label": "IMG-01", "title": "T", "artist": "A", "source_url": "http://x"}]
     assert "http://x" in app.source_markdown(meta, 0)
     assert app.source_markdown(meta, 5) == "" and app.source_markdown(meta, None) == ""
+
+
+# --- T7.2: tìm kiếm ảnh, caption, VQA --------------------------------------
+
+import numpy as np  # noqa: E402
+
+KB = {
+    "cma-1": {"title": "Sunset", "artist": "Monet", "image_path": "/img/1.jpg"},
+    "cma-2": {"title": "Harbor", "artist": "", "image_path": "/img/2.jpg"},
+    "cma-3": {"title": "Noimg", "artist": "X", "image_path": ""},
+}
+
+
+class FakeIndex:
+    def search(self, vec, k=5):
+        return [("cma-1", 0.9), ("cma-2", 0.8), ("cma-3", 0.7)][:k]
+
+
+def make_tools(**override):
+    calls = {"caption": [], "vqa": [], "itm": [], "registry": 0}
+    comps = {
+        "kb": lambda: KB,
+        "index": lambda: FakeIndex(),
+        "embed_text": lambda text: np.array([1.0, 0.0], dtype=np.float32),
+        "itm_scores": lambda images, text: calls["itm"].append((list(images), text)) or [0.1, 0.9][: len(images)],
+        "translate": lambda text, lang: "english " + text if lang != "en" else text,
+        "load_image": lambda path: f"IMG({path})",
+        "caption": lambda image, **gen: calls["caption"].append((image, gen)) or "a caption",
+        "vqa_conf": lambda image, q, **gen: calls["vqa"].append((image, q)) or ("blue", 0.75),
+    }
+    comps.update(override)
+    svc = app.AppService(CFG, lambda cfg, b: None, comps)
+    return svc, calls
+
+
+def test_search_two_grids_and_latency():
+    svc, calls = make_tools()
+    clip_gal, blip_gal, clip_info, blip_info, detail = svc.search(
+        "hoàng hôn", 2, "T2", "vi", 3, "CLIP/BLIP 0.3/0.7")
+    assert [c for _, c in clip_gal][0].startswith("#1 Sunset — Monet (0.900)")
+    # ITM chấm cho 2 ảnh có file; cma-2 có itm cao hơn → lên đầu lưới rerank
+    assert [c.split()[1] for _, c in blip_gal] == ["Harbor", "Sunset"]
+    assert "translate" in clip_info and "CLIP" in clip_info and "BLIP" not in clip_info
+    assert "BLIP" in blip_info and "tổng" in blip_info
+    assert calls["itm"][0][1] == "english hoàng hôn"
+    assert detail["clip_text"] == "a museum artwork depicting english hoàng hôn"
+    assert detail["latency_ms"]["rerank"].keys() >= {"translate", "clip", "blip"}
+
+
+def test_search_template_changes_clip_text():
+    svc, _ = make_tools()
+    t0 = svc.search("sunset", 1, "T0", "en", 3, "CLIP/BLIP 0.5/0.5")[4]["clip_text"]
+    t1 = svc.search("sunset", 1, "T1", "en", 3, "CLIP/BLIP 0.5/0.5")[4]["clip_text"]
+    assert (t0, t1) == ("sunset", "a painting of sunset")
+
+
+def test_search_blip_failure_degrades():
+    def boom(images, text):
+        raise RuntimeError("oom")
+
+    svc, _ = make_tools(itm_scores=boom)
+    clip_gal, blip_gal, _ci, blip_info, _d = svc.search("x", 2, "T1", "en", 3, "CLIP/BLIP 0.5/0.5")
+    assert len(clip_gal) == 2 and blip_gal == [] and "oom" in blip_info
+
+
+def test_search_errors_are_friendly():
+    svc, _ = make_tools()
+    assert svc.search("  ", 2, "T1", "en", 3, "p")[2].startswith("❌")
+    assert svc.search("x", 2, "T9", "en", 3, "CLIP/BLIP 0.5/0.5")[2].startswith("❌")
+
+
+def test_caption_by_id_title_and_upload():
+    svc, calls = make_tools()
+    text, info, path = svc.caption("cma-1", None, "beam 5", 25, 0.0)
+    assert (text, path) == ("a caption", "/img/1.jpg") and "ms" in info
+    assert calls["caption"][0] == ("IMG(/img/1.jpg)", {"max_new_tokens": 25, "num_beams": 5})
+    assert svc.caption("harbor", None, "greedy", 10, 0.0)[2] == "/img/2.jpg"
+    assert svc.caption("cma-1", "/up/x.png", "greedy", 10, 0.0)[2] == "/up/x.png"
+    assert svc.caption("cma-3", None, "greedy", 10, 0.0)[1].startswith("❌")  # không có file ảnh
+    assert svc.caption(None, None, "greedy", 10, 0.0)[1].startswith("❌")
+
+
+def test_vqa_history_per_image_and_reset():
+    svc, calls = make_tools()
+    rows, ans, status, state = svc.vqa("cma-1", None, "color?", 20, None)
+    assert ans == "blue" and rows[0][:3] == [1, "color?", "blue"] and "0.75" in status
+    rows, _, _, state = svc.vqa("cma-1", None, "shape?", 20, state)
+    assert len(rows) == 2 and len(state["items"]) == 2
+    rows, _, _, state = svc.vqa("cma-2", None, "other?", 20, state)  # đổi ảnh → reset
+    assert len(rows) == 1 and state["key"] == "cma-2"
+    assert svc.reset_vqa() == ({"key": None, "items": []}, [], "", "")
+
+
+def test_vqa_errors_keep_state():
+    svc, _ = make_tools()
+    state = {"key": "cma-1", "items": [{"q": "a", "a": "b", "conf": 1, "ms": 1}]}
+    rows, ans, status, new_state = svc.vqa("cma-1", None, "  ", 20, state)
+    assert status.startswith("❌") and new_state == state and len(rows) == 1
+
+    def boom(image, q, **gen):
+        raise RuntimeError("no model")
+
+    svc2, _ = make_tools(vqa_conf=boom)
+    assert svc2.vqa("cma-1", None, "q", 20, None)[2].startswith("❌")
+
+
+def test_tools_share_single_registry():
+    svc, _ = make_tools()
+    created = []
+    import artrag.registry as reg
+
+    orig = reg.create_registry
+    reg.create_registry = lambda cfg: created.append(1) or object()
+    try:
+        r1, r2 = svc.get_registry(), svc.tools._get_registry()
+    finally:
+        reg.create_registry = orig
+    assert r1 is r2 and len(created) == 1
+
+
+def test_build_app_has_new_endpoints():
+    demo = app.build_app(CFG, lambda cfg, b: None, {"kb": lambda: KB})
+    names = {d.get("api_name") for d in demo.get_config_file()["dependencies"]}
+    assert {"ask", "restore", "search", "caption", "vqa"} <= names
+    assert demo.service.tools.choices()[0] == ("cma-1 — Sunset (Monet)", "cma-1")

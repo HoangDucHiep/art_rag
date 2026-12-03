@@ -243,3 +243,82 @@ def build_overrides(
     if backend:
         overrides["llm"] = {"backend": str(backend)}
     return max(1, min(5, int(k))), overrides
+
+
+# ---------------------------------------------------------------------------
+# T7.2: tab Tìm kiếm ảnh và tab Caption & VQA (§7.2, §7.3)
+# ---------------------------------------------------------------------------
+
+#: Chế độ decode của caption → (num_beams) (§7.3).
+CAPTION_MODES: dict[str, int] = {"greedy": 1, "beam 3": 3, "beam 5": 5}
+
+VQA_HEADERS = ["#", "Câu hỏi", "Trả lời", "Độ tin cậy", "ms"]
+
+
+def search_gallery_items(rows: Sequence[Mapping[str, Any]]) -> list[tuple[str, str]]:
+    """``(ảnh, chú thích)`` cho lưới tìm kiếm; bỏ hàng không có ảnh.
+
+    Chú thích: ``#1 Title — Artist (0.312)``; với lưới rerank có thêm điểm
+    ``clip``/``itm`` để thấy vì sao thứ hạng đổi.
+    """
+    result: list[tuple[str, str]] = []
+    for row in rows or []:
+        path = row.get("image_path")
+        if not path:
+            continue
+        scores = row.get("scores") or {}
+        main = scores.get("final", scores.get("clip"))
+        extra = ""
+        if "itm" in scores and "clip" in scores:
+            extra = f" · clip {_fmt_score(scores['clip'])} · itm {_fmt_score(scores['itm'])}"
+        result.append(
+            (
+                str(path),
+                f"#{row.get('rank', '?')} {_text(row.get('title'), '?')} — "
+                f"{_text(row.get('artist'), '?')} ({_fmt_score(main)}{extra})",
+            )
+        )
+    return result
+
+
+def latency_text(latency_ms: Mapping[str, Any], note: str = "") -> str:
+    """Dòng latency: ``translate 12 ms · CLIP 30 ms · BLIP 800 ms · tổng 842 ms``."""
+    labels = (("translate", "translate"), ("clip", "CLIP"), ("blip", "BLIP"))
+    parts = [f"{name} {int(latency_ms[key])} ms" for key, name in labels if key in latency_ms]
+    total = sum(int(latency_ms[key]) for key, _ in labels if key in latency_ms)
+    parts.append(f"tổng {total} ms")
+    text = " · ".join(parts)
+    return f"{text} ({note})" if note else text
+
+
+def caption_gen_params(mode: str, max_new_tokens: int, temperature: float) -> dict[str, Any]:
+    """Tham số `generate` của BLIP caption từ điều khiển UI.
+
+    ``temperature > 0`` bật sampling (và bỏ beam); ``0`` là tất định
+    (greedy hoặc beam theo `mode`).
+    """
+    params: dict[str, Any] = {"max_new_tokens": max(1, int(max_new_tokens))}
+    temp = float(temperature or 0.0)
+    if temp > 0:
+        params.update(num_beams=1, do_sample=True, temperature=temp)
+    else:
+        params["num_beams"] = CAPTION_MODES.get(str(mode), 1)
+    return params
+
+
+def vqa_history_rows(items: Sequence[Mapping[str, Any]]) -> list[list[Any]]:
+    """Hàng Dataframe lịch sử VQA của một ảnh (mới nhất ở cuối)."""
+    return [
+        [i, it.get("q", ""), it.get("a", ""), _fmt_score(it.get("conf")), it.get("ms", 0)]
+        for i, it in enumerate(items or [], start=1)
+    ]
+
+
+def artwork_choices(kb: Mapping[str, Mapping[str, Any]]) -> list[tuple[str, str]]:
+    """Lựa chọn dropdown ``("cma-1 — Title (Artist)", "cma-1")``, sắp theo id."""
+    result = []
+    for aid, rec in sorted(kb.items()):
+        artist = _text(rec.get("artist"))
+        label = f"{aid} — {_text(rec.get('title'), '?')}" + (f" ({artist})" if artist else "")
+        result.append((label, aid))
+    return result

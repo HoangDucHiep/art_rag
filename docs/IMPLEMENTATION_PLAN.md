@@ -388,12 +388,13 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 - **Kết quả (2026-12-03)**: verify bằng `gradio_client` trên app thật (`/ask`, `/restore`): Mount Sainte-Victoire → Cézanne [IMG-01] (qwen-local và groq); câu giá bán → ⛔ LLM_DECLINED; upload ảnh có [IMG-U]; câu rỗng → cảnh báo; restore lịch sử OK. 22 test app. Sửa kèm: `openai_compat` bỏ tham số không chuẩn OpenAI (`repetition_penalty` làm Groq trả HTTP 400 → T2 `t2_rag_api` cũng bị ảnh hưởng); hiển thị NaN họa sĩ; badge citation là `<span>` (gallery không có anchor).
 - **Lỗi pipeline phát hiện (chưa sửa, ngoài phạm vi T7.1)**: (1) upload ảnh kèm câu "Bức tranh này do ai vẽ?" → top-1 sai (nhánh text kéo lệch fuse), chỉ ảnh thì đúng; (2) chỉ ảnh, không câu hỏi → NO_VALID_CITATION; (3) câu Seurat ngoài kho không bị từ chối, LLM suy năm từ một bản nghiên cứu (cần T8.2 hiệu chỉnh τ).
 
-### [ ] T7.2 Tab Tìm kiếm ảnh và tab Caption/VQA (§7.2, §7.3)
+### [x] T7.2 Tab Tìm kiếm ảnh và tab Caption/VQA (§7.2, §7.3)
 - **Verify**: checklist:
-  - [ ] lưới CLIP và lưới +BLIP đặt cạnh nhau;
-  - [ ] đổi template;
-  - [ ] caption với greedy/beam có hiện thời gian;
-  - [ ] hỏi nhiều câu VQA trên một ảnh, có lịch sử.
+  - [x] lưới CLIP và lưới +BLIP đặt cạnh nhau;
+  - [x] đổi template;
+  - [x] caption với greedy/beam có hiện thời gian;
+  - [x] hỏi nhiều câu VQA trên một ảnh, có lịch sử.
+- **Kết quả (2026-12-03)**: verify bằng `gradio_client` (`/search`, `/caption`, `/vqa`): "two men rowing a boat" T2 → CLIP-only xếp Eakins #2, +BLIP đẩy lên #1 (itm 0,989); truy vấn VI qua dịch → Eakins #1 ở cả hai lưới; caption greedy/beam3/beam5 có ms (beam 5 dài hơn); VQA 3 câu trên cùng ảnh → lịch sử 3 dòng, đổi ảnh → reset; truy vấn rỗng → thông báo lỗi. 59 test app/render/llm. Lần dịch đầu tiên ~60 s (nạp vinai trên CPU).
 
 ### [ ] T7.3 Ổn định
 - **Nội dung**: queue, thông báo lỗi thân thiện (thử: tắt mạng khi dùng backend groq, ảnh hỏng, câu hỏi rỗng), tab Hệ thống, `--share`, `--profile`.

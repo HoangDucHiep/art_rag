@@ -112,3 +112,40 @@ def test_nan_artist_and_title_rendered_as_placeholder(tmp_path):
     assert "nan" not in caption and "? — ?" in caption
     row = render.evidence_rows([item])[0]
     assert row[2] == "" and row[3] == ""
+
+
+# --- T7.2 -------------------------------------------------------------------
+
+
+def test_search_gallery_items():
+    rows = [
+        {"rank": 1, "title": "A", "artist": "B", "image_path": "/a.jpg", "scores": {"clip": 0.3}},
+        {"rank": 2, "title": None, "artist": float("nan"), "image_path": "/b.jpg",
+         "scores": {"clip": 0.2, "itm": 0.9, "final": 0.8}},
+        {"rank": 3, "title": "C", "image_path": "", "scores": {}},
+    ]
+    items = render.search_gallery_items(rows)
+    assert items[0] == ("/a.jpg", "#1 A — B (0.300)")
+    assert items[1][1] == "#2 ? — ? (0.800 · clip 0.200 · itm 0.900)"
+    assert len(items) == 2 and render.search_gallery_items([]) == []
+
+
+def test_latency_text():
+    text = render.latency_text({"translate": 10, "clip": 20, "blip": 30}, "N=20")
+    assert text == "translate 10 ms · CLIP 20 ms · BLIP 30 ms · tổng 60 ms (N=20)"
+    assert render.latency_text({"clip": 5}) == "CLIP 5 ms · tổng 5 ms"
+
+
+def test_caption_gen_params():
+    assert render.caption_gen_params("greedy", 20, 0) == {"max_new_tokens": 20, "num_beams": 1}
+    assert render.caption_gen_params("beam 5", 30, 0.0)["num_beams"] == 5
+    sampled = render.caption_gen_params("beam 3", 0, 0.7)
+    assert sampled == {"max_new_tokens": 1, "num_beams": 1, "do_sample": True, "temperature": 0.7}
+    assert render.caption_gen_params("???", 10, 0)["num_beams"] == 1
+
+
+def test_vqa_rows_and_choices():
+    rows = render.vqa_history_rows([{"q": "q1", "a": "a1", "conf": 0.5, "ms": 12}])
+    assert rows == [[1, "q1", "a1", "0.500", 12]] and render.vqa_history_rows(None) == []
+    choices = render.artwork_choices({"cma-2": {"title": "T2", "artist": ""}, "cma-1": {"title": "T1", "artist": "A"}})
+    assert choices == [("cma-1 — T1 (A)", "cma-1"), ("cma-2 — T2", "cma-2")]
