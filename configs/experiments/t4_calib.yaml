@@ -1,0 +1,12 @@
+# T4 hiệu chỉnh ngưỡng abstention OFFLINE: tắt cổng (trả lời không chặn) nhưng
+# vẫn ghi tín hiệu cổng vào trace; sau đó `artrag.eval.calibrate` mô phỏng lại
+# R1/R2/R3 cho mọi bộ ngưỡng mà không chạy lại model.
+#   uv run python -m artrag.eval.run_eval --exp t4_calib
+#   uv run python -m artrag.eval.calibrate --exp t4_calib
+eval_run:
+  description: "T4 hiệu chỉnh ngưỡng offline: tín hiệu cổng + câu trả lời không gate (dev)"
+  task: qa
+  mode: rag
+  split: dev
+abstain:
+  enabled: false

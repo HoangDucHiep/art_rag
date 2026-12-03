@@ -1563,3 +1563,23 @@ def test_top_k_none_keeps_config_value(
     pipeline.answer(RAGRequest(question="Ai vẽ?", top_k=None))
 
     assert seen_top_k == [5]
+
+
+def test_gate_signals_logged_even_when_gate_disabled(
+    tmp_path: Path,
+    fake_components: dict[str, Any],
+) -> None:
+    """`abstain.enabled=false` vẫn ghi `trace.abstain['signals']` để hiệu chỉnh offline."""
+    pipeline = make_pipeline(tmp_path, fake_components, extra_cfg={"abstain": {"enabled": False}})
+    response = pipeline.answer(RAGRequest(question="Ai vẽ tác phẩm này?"))
+
+    assert response.trace is not None
+    signals = response.trace.abstain["signals"]
+    for key in (
+        "qtype", "max_raw_text", "max_raw_clip", "max_raw_img", "s_final_top1",
+        "s_final_top2", "gap", "r2_applicable", "r3_applicable", "r3_missing",
+    ):
+        assert key in signals
+    assert signals["max_raw_img"] is None
+    assert signals["max_raw_text"] >= 0.0
+    json.dumps(response.trace.abstain)

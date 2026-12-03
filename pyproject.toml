@@ -43,6 +43,7 @@ dependencies = [
     # model fp16 `qwen1_5b` (đường lùi đã ghi trong SYSTEM_DESIGN §10.1).
     "bitsandbytes>=0.45",
     "gradio>=6.17.3",
+    "matplotlib>=3.11.2",
 ]
 
 [dependency-groups]

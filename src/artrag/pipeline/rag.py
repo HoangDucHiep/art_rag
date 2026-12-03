@@ -35,7 +35,12 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from artrag.config import Config, config_hash, deep_merge, load_config
-from artrag.pipeline.abstain import STANDARD_DECLINE_VI, check_abstain, load_field_values
+from artrag.pipeline.abstain import (
+    STANDARD_DECLINE_VI,
+    check_abstain,
+    compute_gate_signals,
+    load_field_values,
+)
 from artrag.pipeline.baselines import (
     MODE_NO_RAG as MODE_NO_RAG_CONST,
 )
@@ -571,6 +576,16 @@ class RAGPipeline:
             field_values = load_fields_fn(
                 cfg, [candidate.artwork_id for candidate in candidates[:2]]
             )
+            max_raw_img = self._max_clip_raw(candidates)
+            # Luôn tính tín hiệu của cổng (kể cả khi `abstain.enabled=false`)
+            # để hiệu chỉnh ngưỡng offline (T8.2).
+            signals = compute_gate_signals(
+                candidates,
+                qtype=plan.qtype,
+                field_values=field_values,
+                has_uploaded_image=has_image,
+                max_raw_img=max_raw_img,
+            )
             decision = abstain_fn(
                 candidates,
                 qtype=plan.qtype,
@@ -581,7 +596,7 @@ class RAGPipeline:
                 delta=_as_float(_cfg_get(cfg, "abstain.delta", 0.05), 0.05),
                 enabled=bool(_cfg_get(cfg, "abstain.enabled", True)),
                 has_uploaded_image=has_image,
-                max_raw_img=self._max_clip_raw(candidates),
+                max_raw_img=max_raw_img,
             )
             step.set_info(
                 abstained=bool(getattr(decision, "abstained", False)),
@@ -591,6 +606,7 @@ class RAGPipeline:
         trace.abstain = {
             "gate": decision.to_dict() if hasattr(decision, "to_dict") else dict(decision),
             "post": None,
+            "signals": signals,
         }
         return decision
 

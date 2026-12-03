@@ -142,8 +142,9 @@ def final_scores(items: Sequence[Any]) -> list[float]:
     return scores
 
 
-def check_r1_low_score(
-    items: Sequence[Any],
+def r1_from_scalars(
+    max_text: float,
+    max_clip: float,
     qtype: str = "",
     tau_text: float = DEFAULT_TAU_TEXT,
     tau_clip: float = DEFAULT_TAU_CLIP,
@@ -151,9 +152,7 @@ def check_r1_low_score(
     has_uploaded_image: bool = False,
     max_raw_img: float = 1.0,
 ) -> AbstainDecision:
-    """R1 LOW_SCORE — không có tác phẩm liên quan (§5.5)."""
-    max_text = max_raw_score(items, "s_text_raw")
-    max_clip = max_raw_score(items, "s_clip_raw")
+    """R1 LOW_SCORE từ các điểm đã tính sẵn (dùng chung cho cổng và hiệu chỉnh offline)."""
     key = str(qtype or "").strip().upper()
     trace: dict[str, Any] = {
         "rule": "R1",
@@ -198,13 +197,38 @@ def check_r1_low_score(
     return AbstainDecision(trace=trace)
 
 
-def check_r2_ambiguous(
+def check_r1_low_score(
     items: Sequence[Any],
     qtype: str = "",
-    delta: float = DEFAULT_DELTA,
-    field_values: Mapping[str, Mapping[str, Any]] | None = None,
+    tau_text: float = DEFAULT_TAU_TEXT,
+    tau_clip: float = DEFAULT_TAU_CLIP,
+    tau_img: float = DEFAULT_TAU_IMG,
+    has_uploaded_image: bool = False,
+    max_raw_img: float = 1.0,
 ) -> AbstainDecision:
-    """R2 AMBIGUOUS — không xác định được câu hỏi nói về tác phẩm nào (§5.5)."""
+    """R1 LOW_SCORE — không có tác phẩm liên quan (§5.5)."""
+    return r1_from_scalars(
+        max_raw_score(items, "s_text_raw"),
+        max_raw_score(items, "s_clip_raw"),
+        qtype=qtype,
+        tau_text=tau_text,
+        tau_clip=tau_clip,
+        tau_img=tau_img,
+        has_uploaded_image=has_uploaded_image,
+        max_raw_img=max_raw_img,
+    )
+
+
+def r2_from_scalars(
+    qtype: str,
+    n_items: int,
+    gap: float | None,
+    delta: float = DEFAULT_DELTA,
+    top1_blank: bool = True,
+    top2_blank: bool = True,
+    values_equal: bool = False,
+) -> AbstainDecision:
+    """R2 AMBIGUOUS từ các đại lượng đã tính sẵn (khoảng cách s_final, trạng thái trường)."""
     key = str(qtype or "").strip().upper()
     field = R2_FIELD_BY_QTYPE.get(key, "")
     trace: dict[str, Any] = {
@@ -216,24 +240,15 @@ def check_r2_ambiguous(
     }
     if key not in SINGLE_ARTWORK_QTYPES:
         return AbstainDecision(trace=trace)
-    if len(items or []) < 2:
+    if n_items < 2 or gap is None:
         return AbstainDecision(trace=trace)
-
-    scores = final_scores(items)
-    gap = scores[0] - scores[1]
     trace["gap"] = gap
 
     # Ngoại lệ LOCATION: `current_location` null nghĩa là tác phẩm "hiện
     # không trưng bày" → đây là câu trả lời đúng, không phải mơ hồ.
-    if key == QType.LOCATION:
-        top1 = _field_value(
-            (field_values or {}).get(str(getattr(items[0], "artwork_id", ""))),
-            field,
-        )
-        trace["top1_value"] = top1
-        if _is_blank(top1):
-            trace["exception"] = "LOCATION_NOT_ON_VIEW"
-            return AbstainDecision(trace=trace)
+    if key == QType.LOCATION and top1_blank:
+        trace["exception"] = "LOCATION_NOT_ON_VIEW"
+        return AbstainDecision(trace=trace)
 
     if gap >= delta:
         return AbstainDecision(trace=trace)
@@ -241,15 +256,10 @@ def check_r2_ambiguous(
     # Chỉ từ chối khi giá trị trường của top-1 và top-2 thực sự khác nhau.
     if not field:
         return AbstainDecision(trace=trace)
-    values = field_values or {}
-    top1 = _field_value(values.get(str(getattr(items[0], "artwork_id", ""))), field)
-    top2 = _field_value(values.get(str(getattr(items[1], "artwork_id", ""))), field)
-    trace["top1_value"] = top1
-    trace["top2_value"] = top2
-    if _is_blank(top1) or _is_blank(top2):
+    if top1_blank or top2_blank:
         # Thiếu dữ liệu ở một trong hai tác phẩm → không đủ cơ sở coi là mơ hồ.
         return AbstainDecision(trace=trace)
-    if str(top1).strip() == str(top2).strip():
+    if values_equal:
         # Hai tác phẩm có cùng giá trị trường → câu hỏi vẫn trả lời được.
         return AbstainDecision(trace=trace)
     return AbstainDecision(
@@ -264,18 +274,67 @@ def check_r2_ambiguous(
     )
 
 
-def check_r3_missing_field(
+def _top_values(
+    items: Sequence[Any],
+    field: str,
+    field_values: Mapping[str, Mapping[str, Any]] | None,
+) -> tuple[Any, Any]:
+    """Giá trị trường của top-1 và top-2 (``None`` nếu thiếu ứng viên)."""
+    values = field_values or {}
+    out: list[Any] = []
+    for index in range(2):
+        if index < len(items or []):
+            artwork_id = str(getattr(items[index], "artwork_id", ""))
+            out.append(_field_value(values.get(artwork_id), field))
+        else:
+            out.append(None)
+    return out[0], out[1]
+
+
+def check_r2_ambiguous(
     items: Sequence[Any],
     qtype: str = "",
+    delta: float = DEFAULT_DELTA,
     field_values: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> AbstainDecision:
-    """R3 MISSING_FIELD — kho không có thông tin cần thiết (§5.5)."""
+    """R2 AMBIGUOUS — không xác định được câu hỏi nói về tác phẩm nào (§5.5)."""
+    key = str(qtype or "").strip().upper()
+    field = R2_FIELD_BY_QTYPE.get(key, "")
+    scores = final_scores(items)
+    gap = scores[0] - scores[1] if len(scores) >= 2 else None
+    top1, top2 = _top_values(items, field, field_values) if field else (None, None)
+    decision = r2_from_scalars(
+        key,
+        len(items or []),
+        gap,
+        delta=delta,
+        top1_blank=_is_blank(top1),
+        top2_blank=_is_blank(top2),
+        values_equal=(
+            not _is_blank(top1)
+            and not _is_blank(top2)
+            and str(top1).strip() == str(top2).strip()
+        ),
+    )
+    # Giữ nguyên các khoá trace chi tiết như trước khi refactor.
+    if gap is not None and key in SINGLE_ARTWORK_QTYPES:
+        if key == QType.LOCATION or (gap < delta and field):
+            decision.trace["top1_value"] = top1
+        if gap < delta and field and "exception" not in decision.trace:
+            decision.trace["top2_value"] = top2
+    return decision
+
+
+def r3_from_scalars(
+    qtype: str, n_items: int, top1_blank: bool = True
+) -> AbstainDecision:
+    """R3 MISSING_FIELD từ các đại lượng đã tính sẵn."""
     key = str(qtype or "").strip().upper()
     field = R3_FIELD_BY_QTYPE.get(key, "")
     trace: dict[str, Any] = {"rule": "R3", "qtype": key, "field": field}
     if not field:
         return AbstainDecision(trace=trace)
-    if not items:
+    if n_items <= 0:
         return AbstainDecision(
             abstained=True,
             reason=REASON_MISSING_FIELD,
@@ -283,10 +342,7 @@ def check_r3_missing_field(
             detail=f"Không có ứng viên nào để kiểm tra trường '{field}'.",
             trace=trace,
         )
-    top1_id = str(getattr(items[0], "artwork_id", ""))
-    value = _field_value((field_values or {}).get(top1_id), field)
-    trace["value"] = value
-    if _is_blank(value):
+    if top1_blank:
         return AbstainDecision(
             abstained=True,
             reason=REASON_MISSING_FIELD,
@@ -295,6 +351,111 @@ def check_r3_missing_field(
             trace=trace,
         )
     return AbstainDecision(trace=trace)
+
+
+def check_r3_missing_field(
+    items: Sequence[Any],
+    qtype: str = "",
+    field_values: Mapping[str, Mapping[str, Any]] | None = None,
+) -> AbstainDecision:
+    """R3 MISSING_FIELD — kho không có thông tin cần thiết (§5.5)."""
+    key = str(qtype or "").strip().upper()
+    field = R3_FIELD_BY_QTYPE.get(key, "")
+    value = None
+    if field and items:
+        top1_id = str(getattr(items[0], "artwork_id", ""))
+        value = _field_value((field_values or {}).get(top1_id), field)
+    decision = r3_from_scalars(key, len(items or []), top1_blank=_is_blank(value))
+    if field and items:
+        decision.trace["value"] = value
+    return decision
+
+
+def compute_gate_signals(
+    items: Sequence[Any],
+    qtype: str = "",
+    field_values: Mapping[str, Mapping[str, Any]] | None = None,
+    has_uploaded_image: bool = False,
+    max_raw_img: float = 1.0,
+) -> dict[str, Any]:
+    """Đầu vào (số vô hướng/bool, JSON được) của cổng từ chối, độc lập với ngưỡng.
+
+    Ghi vào trace để hiệu chỉnh τ_text/τ_clip/δ offline bằng
+    :func:`decide_from_signals` mà không chạy lại model.
+    """
+    key = str(qtype or "").strip().upper()
+    field2 = R2_FIELD_BY_QTYPE.get(key, "")
+    field3 = R3_FIELD_BY_QTYPE.get(key, "")
+    scores = final_scores(items)
+    n = len(items or [])
+    top1, top2 = _top_values(items, field2, field_values) if field2 else (None, None)
+    r3_value = (
+        _field_value((field_values or {}).get(str(getattr(items[0], "artwork_id", ""))), field3)
+        if field3 and n
+        else None
+    )
+    r3 = r3_from_scalars(key, n, top1_blank=_is_blank(r3_value))
+    return {
+        "qtype": key,
+        "n_candidates": n,
+        "max_raw_text": max_raw_score(items, "s_text_raw"),
+        "max_raw_clip": max_raw_score(items, "s_clip_raw"),
+        "has_uploaded_image": bool(has_uploaded_image),
+        "max_raw_img": float(max_raw_img) if has_uploaded_image else None,
+        "s_final_top1": scores[0] if n >= 1 else None,
+        "s_final_top2": scores[1] if n >= 2 else None,
+        "gap": (scores[0] - scores[1]) if n >= 2 else None,
+        "r2_applicable": key in SINGLE_ARTWORK_QTYPES,
+        "r2_field": field2,
+        "r2_top1_blank": _is_blank(top1),
+        "r2_top2_blank": _is_blank(top2),
+        "r2_values_equal": (
+            not _is_blank(top1)
+            and not _is_blank(top2)
+            and str(top1).strip() == str(top2).strip()
+        ),
+        "r3_applicable": bool(field3),
+        "r3_missing": bool(r3.abstained),
+    }
+
+
+def decide_from_signals(
+    signals: Mapping[str, Any],
+    tau_text: float = DEFAULT_TAU_TEXT,
+    tau_clip: float = DEFAULT_TAU_CLIP,
+    tau_img: float = DEFAULT_TAU_IMG,
+    delta: float = DEFAULT_DELTA,
+) -> AbstainDecision:
+    """Chạy R1 → R2 → R3 từ ``signals`` (kết quả của :func:`compute_gate_signals`)."""
+    qtype = str(signals.get("qtype") or "")
+    uploaded = bool(signals.get("has_uploaded_image"))
+    decision = r1_from_scalars(
+        _as_float(signals.get("max_raw_text")),
+        _as_float(signals.get("max_raw_clip")),
+        qtype=qtype,
+        tau_text=tau_text,
+        tau_clip=tau_clip,
+        tau_img=tau_img,
+        has_uploaded_image=uploaded,
+        max_raw_img=_as_float(signals.get("max_raw_img"), 1.0),
+    )
+    if decision.abstained:
+        return decision
+    gap = signals.get("gap")
+    decision = r2_from_scalars(
+        qtype,
+        int(signals.get("n_candidates") or 0),
+        None if gap is None else _as_float(gap),
+        delta=delta,
+        top1_blank=bool(signals.get("r2_top1_blank", True)),
+        top2_blank=bool(signals.get("r2_top2_blank", True)),
+        values_equal=bool(signals.get("r2_values_equal", False)),
+    )
+    if decision.abstained:
+        return decision
+    if signals.get("r3_missing"):
+        return r3_from_scalars(qtype, int(signals.get("n_candidates") or 0), top1_blank=True)
+    return AbstainDecision(trace={"rule": "none", "qtype": qtype, "enabled": True})
 
 
 def check_abstain(
