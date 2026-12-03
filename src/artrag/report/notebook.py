@@ -125,6 +125,27 @@ def make_session(profile: str, overrides: Sequence[str] | None = None) -> Simple
     )
 
 
+def free_models(session: Any) -> int:
+    """Giải phóng mọi model của phiên (RAM/VRAM) trước khi chạy tiến trình con tự nạp model.
+
+    Registry nạp lại lazy khi cần, nên các ô phía sau vẫn dùng được `session`.
+    """
+    import gc  # noqa: PLC0415
+
+    names = list(getattr(session.registry, "_handles", {}) or {})
+    for name in names:
+        session.registry.unload(name)
+    gc.collect()
+    try:
+        import torch  # noqa: PLC0415
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:  # noqa: BLE001 - không có torch/CUDA thì bỏ qua
+        pass
+    return len(names)
+
+
 def ask(session: Any, question: str, image: str | None = None, top_k: int | None = None) -> dict[str, Any]:
     """Hỏi pipeline và trả `RAGResponse.to_dict()`."""
     from artrag.pipeline.rag import RAGRequest  # noqa: PLC0415

@@ -122,3 +122,17 @@ def test_demo_questions_and_section(capsys):
 def test_demo_image_path(data_dir, tmp_path):
     assert nb.demo_image_path(data_dir).endswith("cma-0.jpg")
     assert nb.demo_image_path(tmp_path / "empty") is None
+
+
+def test_free_models_unloads_all_handles():
+    from types import SimpleNamespace
+
+    from artrag.report.notebook import free_models
+
+    unloaded: list[str] = []
+    registry = SimpleNamespace(
+        _handles={"clip": object(), "qwen3b": object()},
+        unload=lambda name: unloaded.append(name) or True,
+    )
+    assert free_models(SimpleNamespace(registry=registry)) == 2
+    assert sorted(unloaded) == ["clip", "qwen3b"]
