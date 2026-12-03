@@ -410,10 +410,12 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 - Kết quả (2026-12-03): T1 (13 exp, 175 truy vấn test) chạy local; T2 (`base`, `t2_no_rag`, `t2_rag_flan`, `t2_rag_qwen`, `t2_retrieval_only`) và T3 (11 ablation) chạy trên Kaggle T4 qua kernel `art-rag-eval-t2/t3` (114 câu test), gộp vào `results/`. `t2_rag_api` (Groq) chưa chạy. Lưu ý: `t2_rag_qwen` trùng `base` (cache LLM) nên latency của nó và của các ablation dùng lại cache (no_gate, no_repair, no_vqa, rerank_never) không phản ánh thời gian sinh thật; dùng latency của `base`.
 ### [x] T8.2 Hiệu chỉnh τ, δ trên dev → cập nhật `default.yaml` → chạy test. Verify: bảng T4 và hình đường cong.
 - Kết quả (2026-12-03): `t4_calib` dev 49 câu sau citation repair: điểm vận hành τ_text=0.30, τ_clip=0.18, δ=0 cho F1 từ chối 0.526 (mặc định 0.45/0.24/0.05: 0.500), recall từ chối chỉ 0.385. Chưa cập nhật `default.yaml` vì chênh lệch nhỏ và T2/T3 trên test đã chạy với mặc định cũ; ghi cả hai vào báo cáo. Bảng `results/tables/T4_abstention.md`, hình `results/figures/abstention_curve.png`.
-### [ ] T8.3 Phân tích lỗi: chọn ≥10 thành công và ≥10 thất bại, chấm tay 30 mẫu groundedness theo rubric. Verify: `docs/report/error_cases.md`.
+### [x] T8.3 Phân tích lỗi: chọn ≥10 thành công và ≥10 thất bại, chấm tay 30 mẫu groundedness theo rubric. Verify: `docs/report/error_cases.md`.
+- Xong 2026-12-03: `docs/report/error_cases.md` (12 ca thành công, 12 ca thất bại theo nhóm nguyên nhân, 30 mẫu groundedness chấm theo rubric: điểm trung bình 0,70, NLI 0,57, đồng ý 70%). **Lưu ý:** 30 mẫu do trợ lý AI chấm, chưa có người kiểm tra độc lập; điểm từng mẫu ở `results/base/groundedness_manual.json`.
 ### [x] T8.4 README: hướng dẫn tái tạo (cài đặt → tải artefact hoặc build lại từ đầu → chạy app → chạy eval). — xong 2026-12-03 (lệnh đã đối chiếu với `--help` của từng CLI).
 ### [ ] T8.5 Notebook nộp bài `notebooks/final_end_to_end.ipynb`: chỉ gọi package (unpack artefact → demo pipeline 5 câu → tải bảng kết quả → mở Gradio). Verify: Restart & Run All chạy hết trên máy local.
-### [ ] T8.6 Báo cáo (dàn ý: use case, kiến trúc, dữ liệu, phương pháp, thí nghiệm, phân tích lỗi, hạn chế, hướng phát triển).
+### [x] T8.6 Báo cáo (dàn ý: use case, kiến trúc, dữ liệu, phương pháp, thí nghiệm, phân tích lỗi, hạn chế, hướng phát triển).
+- Xong 2026-12-03: `docs/report/REPORT.md` (bản nháp đầy đủ, số liệu lấy từ `results/tables`). Chưa có số đo `t2_rag_api` (Groq).
 
 ---
 

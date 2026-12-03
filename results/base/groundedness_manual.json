@@ -1,0 +1,156 @@
+{
+ "rubric": "2=mọi khẳng định được bằng chứng dẫn xác nhận; 1=ý chính đúng nhưng có chi tiết không có trong/trái bằng chứng; 0=khẳng định chính không có trong hoặc trái bằng chứng",
+ "judge": "Claude (trợ lý AI), chưa có người kiểm tra lại",
+ "scores": {
+  "ans-0002": {
+   "score": 1,
+   "note": "Đúng họa sĩ; \"triển lãm năm 1971\" sai (bằng chứng chỉ ghi mua năm 1971).",
+   "nli": 0.0
+  },
+  "ans-0003": {
+   "score": 2,
+   "note": "",
+   "nli": 1.0
+  },
+  "ans-0010": {
+   "score": 2,
+   "note": "",
+   "nli": 1.0
+  },
+  "ans-0011": {
+   "score": 2,
+   "note": "",
+   "nli": 1.0
+  },
+  "ans-0012": {
+   "score": 2,
+   "note": "Ngày \"1300s\" đúng bằng chứng; NLI chấm 0 (âm tính giả).",
+   "nli": 0.0
+  },
+  "ans-0013": {
+   "score": 1,
+   "note": "Niên đại đúng; \"sinh năm 1478–1506\" sai (đó là năm sinh–mất).",
+   "nli": 1.0
+  },
+  "ans-0014": {
+   "score": 2,
+   "note": "Khớp bằng chứng \"c. 1588\"; nhãn vàng (1583) lệch dữ liệu.",
+   "nli": 1.0
+  },
+  "ans-0018": {
+   "score": 2,
+   "note": "",
+   "nli": 1.0
+  },
+  "ans-0034": {
+   "score": 2,
+   "note": "Chuỗi sở hữu đúng; NLI chấm 0 (câu dài, âm tính giả).",
+   "nli": 0.0
+  },
+  "ans-0035": {
+   "score": 2,
+   "note": "Martin có trong chuỗi sở hữu nhưng không phải chủ ngay trước bảo tàng (sai đáp án, không sai bằng chứng).",
+   "nli": 1.0
+  },
+  "ans-0037": {
+   "score": 2,
+   "note": "",
+   "nli": 1.0
+  },
+  "ans-0040": {
+   "score": 1,
+   "note": "\"Lụa\" đúng nhưng lẫn chữ Hán, nói \"giấy\"; dẫn thêm IMG-02 không liên quan.",
+   "nli": 0.0
+  },
+  "ans-0047": {
+   "score": 2,
+   "note": "NLI chấm 0 (âm tính giả).",
+   "nli": 0.0
+  },
+  "ans-0053": {
+   "score": 1,
+   "note": "Pahari đúng; phần \"từ các triển lãm…\" không có trong bằng chứng.",
+   "nli": 1.0
+  },
+  "ans-0062": {
+   "score": 2,
+   "note": "",
+   "nli": 1.0
+  },
+  "ans-0063": {
+   "score": 1,
+   "note": "Họa sĩ và năm vẽ đúng; \"sinh năm 1610–1690\" lẫn năm sinh–mất.",
+   "nli": 0.0
+  },
+  "cnt-0002": {
+   "score": 2,
+   "note": "Bám bằng chứng; tranh có thể đúng (khớp nhãn vàng).",
+   "nli": 1.0
+  },
+  "cnt-0007": {
+   "score": 2,
+   "note": "Đúng với bằng chứng nhưng sai tranh (retrieval miss): groundedness cao không có nghĩa đúng.",
+   "nli": 1.0
+  },
+  "cnt-0009": {
+   "score": 0,
+   "note": "Khẳng định tranh khớp mô tả \"đánh đập\" trong khi caption là \"người phụ nữ cài hoa\".",
+   "nli": 1.0
+  },
+  "cnt-0014": {
+   "score": 1,
+   "note": "Văn hóa khớp bằng chứng; \"Southern School…\" tự thêm.",
+   "nli": 0.0
+  },
+  "cnt-0019": {
+   "score": 2,
+   "note": "Khớp bằng chứng; lẫn chữ Hán \"绸缎\".",
+   "nli": 1.0
+  },
+  "mis-0002": {
+   "score": 0,
+   "note": "Đồng nhất họa sĩ với \"người mẫu\": không có trong bằng chứng.",
+   "nli": 0.0
+  },
+  "mis-0007": {
+   "score": 0,
+   "note": "Như trên (Carracci là họa sĩ, không phải người mẫu).",
+   "nli": 0.0
+  },
+  "mis-0012": {
+   "score": 0,
+   "note": "Như trên (Sanju là họa sĩ).",
+   "nli": 0.0
+  },
+  "noi-0003": {
+   "score": 2,
+   "note": "Đúng; NLI chấm 0 vì câu trả lời lặp lại câu nhiễu \"Hôm nay thời tiết…\".",
+   "nli": 0.0
+  },
+  "noi-0004": {
+   "score": 2,
+   "note": "NLI chấm 0 (âm tính giả).",
+   "nli": 0.0
+  },
+  "out-0009": {
+   "score": 0,
+   "note": "Trả lời \"Hoa hướng dương\" dựa trên bức tranh khác của Van Gogh: không có trong bằng chứng.",
+   "nli": 0.0
+  },
+  "pre-0015": {
+   "score": 0,
+   "note": "Chấp nhận tiền đề sai (Amerling) trái bằng chứng (Hakuen) và bịa động cơ; NLI chấm 1 (dương tính giả).",
+   "nli": 1.0
+  },
+  "sim-0001": {
+   "score": 2,
+   "note": "Bám bằng chứng; tiêu đề trùng nhiều tranh (xem phần lỗi).",
+   "nli": 1.0
+  },
+  "sim-0004": {
+   "score": 2,
+   "note": "",
+   "nli": 1.0
+  }
+ }
+}
