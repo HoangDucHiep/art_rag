@@ -210,15 +210,24 @@ def artist_of_artwork(cfg: Config) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
+def use_multilingual_clip(cfg: Config, raw_text: str | None) -> bool:
+    """True khi cấu hình chọn text encoder CLIP đa ngôn ngữ và có câu hỏi gốc."""
+    encoder = str(cfg.get("query.clip_text_encoder", "translate") or "translate")
+    return encoder == "multilingual" and bool((raw_text or "").strip())
+
+
 def search_clip(
     cfg: Config,
     clip_text: str,
     top_k: int,
     image_path: str | Path | None = None,
+    raw_text: str | None = None,
 ) -> list[dict[str, Any]]:
     """Nhánh A (CLIP text->image) hoặc A' (CLIP image->image khi có ảnh upload).
 
     - Khi có `image_path`: nhánh A' thay theo A (5.3).
+    - `query.clip_text_encoder: multilingual` (T9.1): encode **câu hỏi gốc** bằng
+      text encoder đa ngôn ngữ cùng không gian với CLIP ảnh, bỏ qua dịch/template.
     """
     from artrag.index.clip_index import index_dir as clip_index_dir  # noqa: PLC0415
     from artrag.index.vector_index import VectorIndex, compute_kb_hash  # noqa: PLC0415
@@ -236,9 +245,12 @@ def search_clip(
 
     registry = create_registry(cfg)
     model_name = str(cfg.get("index.clip_model", "clip") or "clip")
-    handle = registry.get(model_name)
+    use_multi = image_path is None and use_multilingual_clip(cfg, raw_text)
+    handle = registry.get("clip_multi" if use_multi else model_name)
 
-    if image_path is not None:
+    if use_multi:
+        vector = embed_text(handle, str(raw_text).strip())
+    elif image_path is not None:
         from PIL import Image  # noqa: PLC0415
 
         with Image.open(image_path) as image:
@@ -340,7 +352,13 @@ def retrieve(
     clip_hits: list[BranchHit] = []
     started = time.perf_counter()
     try:
-        raw_clip = search_clip(cfg, clip_text, n_clip, image_path=image_path)
+        raw_clip = search_clip(
+            cfg,
+            clip_text,
+            n_clip,
+            image_path=image_path,
+            raw_text=str(getattr(plan, "raw", "") or query),
+        )
         clip_hits = [
             BranchHit(
                 artwork_id=str(item["artwork_id"]),

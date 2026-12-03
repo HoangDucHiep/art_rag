@@ -421,10 +421,11 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 ---
 
 ## M9. Điểm cộng (chỉ khi M0–M7 xong) (§10.2)
-- [ ] T9.1 CLIP multilingual text encoder (dùng lại index ảnh) + ablation so với dịch máy.
-- [ ] T9.2 Kiểm tra mâu thuẫn bằng NLI (luật R6).
+- [x] T9.1 CLIP multilingual text encoder (dùng lại index ảnh) + ablation so với dịch máy.
+  - Xong 2026-12-04, kết quả âm tính (test 175 truy vấn): CLIP-only R@5 0,166 (dịch máy 0,211); hybrid+BLIP R@5 0,566 (0,571). Giữ mặc định `translate`. Exp: `t9_clip_multi`, `t9_hybrid_multi_blip`.
+- [ ] ~~T9.2 Kiểm tra mâu thuẫn bằng NLI (luật R6).~~ Không làm (2026-12-03): chỉ 2/14 câu tiền đề sai bị chấp nhận, lợi ích quá nhỏ; ghi vào hướng phát triển.
 - [ ] T9.3 Cross-encoder `bge-reranker-v2-m3` cho chunk.
-- [ ] T9.4 Giọng nói (PhoWhisper + MMS-TTS).
+- [ ] ~~T9.4 Giọng nói (PhoWhisper + MMS-TTS).~~ Bỏ theo yêu cầu (2026-12-03).
 - [ ] T9.5 Thí nghiệm decoding caption (T6 của §8.3).
 
 ---

@@ -246,7 +246,7 @@ def build_table_specs(
         ret = _select_split_block(m, "retrieval", split)
         qa = _select_split_block(m, "qa", split)
 
-        if (exp == "base" or exp.startswith("t1_")) and ret is not None:
+        if (exp == "base" or exp.startswith(("t1_", "t9_"))) and ret is not None:
             t1_rows.append(_t1_row(exp, m, ret, split))
         if (exp == "base" or exp.startswith("t2_")) and qa is not None:
             t2_rows.append(_qa_row(exp, m, qa, split))

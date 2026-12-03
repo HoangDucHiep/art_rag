@@ -394,7 +394,7 @@ def test_clip_branch_receives_clip_text_not_raw_query(tmp_path: Path) -> None:
     _write_kb(tmp_path)
     seen: dict[str, Any] = {}
 
-    def fake_search_clip(_cfg, clip_text, top_k, image_path=None):
+    def fake_search_clip(_cfg, clip_text, top_k, image_path=None, raw_text=None):
         seen["clip_text"] = clip_text
         seen["top_k"] = top_k
         seen["image_path"] = image_path
@@ -432,7 +432,7 @@ def test_upload_image_is_forwarded_to_clip_branch(tmp_path: Path) -> None:
     _write_kb(tmp_path)
     seen: dict[str, Any] = {}
 
-    def fake_search_clip(_cfg, clip_text, top_k, image_path=None):
+    def fake_search_clip(_cfg, clip_text, top_k, image_path=None, raw_text=None):
         seen["image_path"] = image_path
         return []
 
@@ -547,3 +547,17 @@ def test_propagate_bio_default_factor_is_zero_point_eight() -> None:
         {"cma-1": "artist-1"},
     )
     assert out[0].score == pytest.approx(0.50 * 0.8)
+
+
+def test_use_multilingual_clip_flag() -> None:
+    from artrag.pipeline.retrieve import use_multilingual_clip
+
+    class _Cfg(dict):
+        def get(self, key, default=None):  # noqa: ANN001
+            return super().get(key, default)
+
+    assert not use_multilingual_clip(_Cfg(), "hai người chèo thuyền")
+    multi = _Cfg({"query.clip_text_encoder": "multilingual"})
+    assert use_multilingual_clip(multi, "hai người chèo thuyền")
+    assert not use_multilingual_clip(multi, "  ")
+    assert not use_multilingual_clip(multi, None)

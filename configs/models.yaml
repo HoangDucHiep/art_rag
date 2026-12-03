@@ -18,6 +18,7 @@
 # (xem configs/profiles/local.yaml).
 
 clip:        {task: clip,       hf_id: openai/clip-vit-base-patch32,       dtype: fp16, est_vram_mb: 350,  devices: [cuda, cpu]}
+clip_multi:  {task: sbert,      hf_id: sentence-transformers/clip-ViT-B-32-multilingual-v1, dtype: fp16, est_vram_mb: 550, devices: [cuda, cpu]}
 text_embed:  {task: sbert,      hf_id: BAAI/bge-m3,                         dtype: fp16, est_vram_mb: 1150, devices: [cuda, cpu]}
 blip_itm:    {task: blip_itm,   hf_id: Salesforce/blip-itm-base-coco,       dtype: fp16, est_vram_mb: 900,  devices: [cuda, cpu]}
 blip_cap:    {task: blip_cap,   hf_id: Salesforce/blip-image-captioning-base, dtype: fp16, est_vram_mb: 950, devices: [cuda, cpu]}

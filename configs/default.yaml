@@ -119,6 +119,9 @@ query:
   # | `llm` (dùng backend LLM đã cấu hình) | `none` (không dịch).
   translator: vinai
   clip_template: T1
+  # Text encoder cho nhánh CLIP: `translate` (dịch VI->EN rồi CLIP gốc, mặc định)
+  # | `multilingual` (T9.1: clip-ViT-B-32-multilingual-v1, câu hỏi gốc, dùng lại index ảnh).
+  clip_text_encoder: translate
   title_boost: 0.15
   # --- T4.1 (query understanding, SYSTEM_DESIGN 5.2) ---
   # Rule phân loại QType nằm ở configs/qtype_rules.yaml (không hardcode trong code).

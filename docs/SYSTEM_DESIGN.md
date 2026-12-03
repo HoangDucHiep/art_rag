@@ -854,7 +854,7 @@ art_rag/
 
 ### 10.2 Điểm cộng: điểm gắn vào kiến trúc (theo thứ tự ưu tiên)
 1. **Tìm bằng ảnh upload**: đã có trong lõi (nhánh A' và QType IDENTIFY).
-2. **Query tiếng Việt trực tiếp bằng mô hình đa ngôn ngữ**: BGE-M3 đã làm được với văn bản. Với ảnh, thêm text encoder `sentence-transformers/clip-ViT-B-32-multilingual-v1` (tương thích không gian với CLIP ViT-B/32), nên **dùng lại nguyên index ảnh**. Đây là một entry trong `models.yaml` cộng `query.clip_text_encoder: multilingual`, và có ablation so với dịch máy.
-3. **Kiểm tra mâu thuẫn**: dùng lại model `nli`. Với QType một-giá-trị, so trường tương ứng hoặc chạy NLI giữa các snippet của các IMG. Nếu có mâu thuẫn thì kích hoạt luật R6 `CONTRADICTION` (từ chối, hoặc nêu cả hai kèm citation).
+2. **Query tiếng Việt trực tiếp bằng mô hình đa ngôn ngữ**: BGE-M3 đã làm được với văn bản. Với ảnh, thêm text encoder `sentence-transformers/clip-ViT-B-32-multilingual-v1` (tương thích không gian với CLIP ViT-B/32), nên **dùng lại nguyên index ảnh**. Đây là entry `clip_multi` trong `models.yaml` cộng `query.clip_text_encoder: multilingual` (mặc định `translate`); khi bật, nhánh CLIP embed câu hỏi gốc, không dịch/template (ảnh upload không bị ảnh hưởng). Ablation: `t9_clip_multi`, `t9_hybrid_multi_blip`.
+3. **Kiểm tra mâu thuẫn** (không làm: chỉ 2/14 câu tiền đề sai bị chấp nhận, lợi ích nhỏ): dùng lại model `nli`. Với QType một-giá-trị, so trường tương ứng hoặc chạy NLI giữa các snippet của các IMG. Nếu có mâu thuẫn thì kích hoạt luật R6 `CONTRADICTION` (từ chối, hoặc nêu cả hai kèm citation).
 4. **Cross-encoder cho evidence văn bản**: `BAAI/bge-reranker-v2-m3` rerank chunk sau nhánh B, trước bước fuse (`retrieval.text_reranker`).
-5. **Giọng nói**: STT `vinai/PhoWhisper-small`, TTS `facebook/mms-tts-vie`, gắn vào tab Hỏi đáp bằng `gr.Audio`.
+5. ~~Giọng nói~~: bỏ khỏi phạm vi (quyết định 2026-12-03).

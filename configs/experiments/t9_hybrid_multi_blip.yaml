@@ -1,0 +1,15 @@
+# T9.1: hybrid + BLIP-ITM rerank, CLIP text encoder đa ngôn ngữ (bỏ dịch cho nhánh CLIP)
+#   uv run python -m artrag.eval.run_eval --exp t9_hybrid_multi_blip
+eval_run:
+  description: "T9.1: hybrid + BLIP-ITM, CLIP đa ngôn ngữ"
+  task: retrieval
+  mode: rag
+  split: all
+  query_field: query_vi
+  rerank: true
+  top_n: 50
+  rerank_n: 20
+query:
+  clip_text_encoder: multilingual
+retrieval:
+  fuse: minmax

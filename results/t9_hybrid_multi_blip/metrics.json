@@ -1,0 +1,63 @@
+{
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.33714285714285713,
+    "recall_at_5": 0.5657142857142857,
+    "recall_at_10": 0.6285714285714286,
+    "mrr": 0.43765553111932026,
+    "precision_at_5": 0.11314285714285692,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.37142857142857144,
+        "recall_at_5": 0.6285714285714286,
+        "recall_at_10": 0.7142857142857143,
+        "mrr": 0.4824427952999381,
+        "precision_at_5": 0.12571428571428575
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.32857142857142857,
+        "recall_at_5": 0.55,
+        "recall_at_10": 0.6071428571428571,
+        "mrr": 0.42645871507416583,
+        "precision_at_5": 0.10999999999999983
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.33714285714285713,
+        "recall_at_5": 0.5657142857142857,
+        "recall_at_10": 0.6285714285714286,
+        "mrr": 0.43765553111932026,
+        "precision_at_5": 0.11314285714285692
+      }
+    },
+    "latency_ms": {
+      "p50": 12817.482999991626,
+      "p95": 15406.647549994523,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "t9_hybrid_multi_blip",
+    "task": "retrieval",
+    "split": "test",
+    "n": {
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "636d4570863db0d2",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T9.1: hybrid + BLIP-ITM, CLIP đa ngôn ngữ",
+    "run_date": "2026-12-04T01:22:44",
+    "git_commit": "2d1e57a"
+  }
+}

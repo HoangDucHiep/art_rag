@@ -63,6 +63,10 @@ Câu hỏi VI / ảnh upload
 | Hybrid minmax | 0,314 | 0,560 | 0,611 | 0,422 |
 | Hybrid RRF | 0,223 | 0,406 | 0,531 | 0,319 |
 | **Hybrid + BLIP-ITM** | 0,309 | **0,571** | **0,640** | **0,427** |
+| CLIP-only, CLIP đa ngôn ngữ (T9.1, câu hỏi VI gốc) | 0,080 | 0,166 | 0,223 | 0,127 |
+| Hybrid + BLIP-ITM, CLIP đa ngôn ngữ (T9.1) | 0,337 | 0,566 | 0,629 | 0,438 |
+
+**T9.1 (kết quả âm tính).** Text encoder `clip-ViT-B-32-multilingual-v1` (bỏ dịch VI→EN cho nhánh CLIP, dùng lại index ảnh) không cải thiện: CLIP-only R@5 tụt từ 0,211 (dịch máy, template T1) xuống 0,166, còn hybrid + BLIP-ITM gần như không đổi (R@5 0,566 so với 0,571, R@1 0,337 so với 0,309; chênh lệch nằm trong nhiễu với 175 truy vấn). Giữ mặc định `query.clip_text_encoder: translate`.
 
 Nhánh văn bản là nguồn chính của truy xuất; CLIP đơn lẻ yếu với mô tả tiếng Việt. BLIP-ITM cải thiện CLIP (R@1 từ 0,10 lên 0,16) và giúp hybrid ở R@5/R@10. Truy vấn tiếng Việt không kém nhiều so với tiếng Anh. Minmax tốt hơn RRF.
 
@@ -129,7 +133,7 @@ Chi tiết ở `docs/report/error_cases.md` (12 ca thành công, 12 ca thất b�
 3. Lọc chữ Hán trong câu trả lời; cân nhắc LLM lớn hơn qua API.
 4. Hiệu chỉnh hoặc thay NLI (so câu trả lời với trường được hỏi).
 5. Mở rộng bộ đánh giá và chấm tay độc lập để tăng độ tin cậy.
-6. Điểm cộng chưa làm: kiểm tra mâu thuẫn bằng NLI, cross-encoder rerank chunk, giọng nói.
+6. Điểm cộng chưa làm: kiểm tra mâu thuẫn bằng NLI (chỉ 2/14 câu tiền đề sai bị chấp nhận nên lợi ích nhỏ), cross-encoder rerank chunk. CLIP đa ngôn ngữ đã thử (T9.1) và không cải thiện. Giọng nói nằm ngoài phạm vi.
 
 ## 9. Tái lập
 
