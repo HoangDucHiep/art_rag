@@ -1,0 +1,114 @@
+# -*- coding: utf-8 -*-
+"""Kiểm thử thuần cho `artrag.app.render` (T7.1) — không GPU, không gradio."""
+
+from __future__ import annotations
+
+from artrag.app import render
+
+EVIDENCE = [
+    {"label": "IMG-01", "artwork_id": "cma-1", "title": "Mount X", "artist": "Cezanne",
+     "scores": {"final": 0.8123, "fused": 0.5}, "caption": "a mountain",
+     "vqa": [{"q": "màu?", "a": "xanh", "conf": 0.9}],
+     "snippets": [{"text": "word " * 100}], "source_url": "http://x/1", "image_path": ""},
+    {"label": "IMG-02", "artwork_id": "cma-2", "title": "", "artist": "", "scores": {},
+     "source_url": "", "image_path": ""},
+]
+
+
+def test_answer_valid_badge_and_unknown_plain():
+    html = render.render_answer_html("Ai vẽ? Cezanne [IMG-01] và [IMG-9].", EVIDENCE)
+    assert '<span class="cite"' in html and ">[IMG-01]</span>" in html
+    assert "[IMG-9]" in html and ">[IMG-09]</span>" not in html
+
+
+def test_answer_normalizes_variant_label():
+    assert ">[IMG-01]</span>" in render.render_answer_html("x [img 1]", EVIDENCE)
+
+
+def test_answer_escapes_html():
+    html = render.render_answer_html("<script>alert(1)</script> [IMG-01]", EVIDENCE)
+    assert "<script>" not in html and "&lt;script&gt;" in html
+
+
+def test_answer_empty_evidence_and_text():
+    assert 'class="cite"' not in render.render_answer_html("a [IMG-01]", [])
+    assert render.render_answer_html("", []).startswith("<div")
+
+
+def test_badge_color_stable():
+    assert render.badge_color("IMG-01") == render.badge_color("IMG-01")
+    assert render.badge_color("IMG-01") != render.badge_color("IMG-02")
+
+
+def test_status_ok_and_abstain():
+    assert render.status_badge({"abstained": False, "citations": ["IMG-01"]}) == "✅ Có dẫn chứng (1 citation)"
+    for code in ["LOW_SCORE", "AMBIGUOUS", "MISSING_FIELD", "LLM_DECLINED", "NO_VALID_CITATION", "ERROR"]:
+        text = render.status_badge({"abstained": True, "abstain_reason": code})
+        assert text.startswith("⛔ Từ chối — ") and code not in text
+    assert "ZZZ" in render.status_badge({"abstained": True, "abstain_reason": "ZZZ"})
+    assert "chi tiết" in render.status_badge({"abstained": True, "abstain_reason": "ERROR", "detail": "chi tiết"})
+    assert "không rõ" in render.status_badge({"abstained": True})
+
+
+def test_gallery_items_marks_cited_and_skips_missing():
+    resolver = lambda item: "/img/1.jpg" if item["label"] == "IMG-01" else None  # noqa: E731
+    items = render.gallery_items(EVIDENCE, resolver, ["IMG-01"])
+    assert items == [("/img/1.jpg", "★ [IMG-01] Mount X — Cezanne (0.812)")]
+    assert render.gallery_items([], resolver) == []
+    plain = render.gallery_items(EVIDENCE, lambda i: "p", [])
+    assert plain[1][1] == "[IMG-02] ? — ? (-)"
+
+
+def test_image_resolver(tmp_path):
+    (tmp_path / "cma-1.jpg").write_bytes(b"x")
+    r = render.make_image_resolver(tmp_path)
+    assert r({"artwork_id": "cma-1"}) == str(tmp_path / "cma-1.jpg")
+    assert r({"artwork_id": "cma-2"}) is None
+    direct = tmp_path / "d.jpg"
+    direct.write_bytes(b"x")
+    assert r({"artwork_id": "zz", "image_path": str(direct)}) == str(direct)
+
+
+def test_evidence_rows_trim_and_empty():
+    rows = render.evidence_rows(EVIDENCE)
+    assert len(rows) == 2 and len(rows[0]) == len(render.EVIDENCE_HEADERS)
+    assert rows[0][4] == "0.812" and "màu? → xanh" in rows[0][6]
+    assert len(rows[0][7]) <= 160 and rows[0][7].endswith("…")
+    assert render.evidence_rows([]) == []
+
+
+def test_trace_rows():
+    trace = {"steps": [{"name": "retrieve", "ms": 12, "status": "ok", "info": {"n": 3}}], "total_ms": 20}
+    rows = render.trace_step_rows(trace)
+    assert rows[0] == ["retrieve", 12, "ok", "n=3"] and rows[-1][0] == "TỔNG"
+    assert render.trace_step_rows({}) == []
+
+
+def test_history_label():
+    assert render.history_label("a  b", {"abstained": False}).startswith("✅ a b")
+    assert render.history_label("q", {"abstained": True}).startswith("⛔")
+    assert len(render.history_label("x" * 200, {})) < 70
+    assert "chỉ ảnh" in render.history_label("", {})
+
+
+def test_build_overrides():
+    presets = {"p": (0.7, 0.3)}
+    k, ov = render.build_overrides(9, 30, "p", "groq", False, True, presets)
+    assert k == 5
+    assert ov == {
+        "retrieval": {"top_n": 30}, "evidence": {"vqa": False}, "abstain": {"enabled": True},
+        "rerank": {"w_clip": 0.7, "w_blip": 0.3}, "llm": {"backend": "groq"},
+    }
+    k, ov = render.build_overrides(0, 10, "none", None, True, False, presets)
+    assert k == 1 and "rerank" not in ov and "llm" not in ov
+
+
+def test_nan_artist_and_title_rendered_as_placeholder(tmp_path):
+    img = tmp_path / "cma-9.jpg"
+    img.write_bytes(b"x")
+    item = {"label": "IMG-01", "artwork_id": "cma-9", "title": float("nan"), "artist": "nan",
+            "image_path": str(img), "scores": {"final": 0.5}}
+    caption = render.gallery_items([item])[0][1]
+    assert "nan" not in caption and "? — ?" in caption
+    row = render.evidence_rows([item])[0]
+    assert row[2] == "" and row[3] == ""

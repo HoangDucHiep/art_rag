@@ -474,3 +474,16 @@ def test_request_body_shape():
     assert call["body"]["max_tokens"] == 32
     assert call["body"]["temperature"] == 0.0
     assert json.dumps(call["body"])  # body phải serialize được
+
+
+def test_openai_compat_drops_hf_only_gen_params():
+    """Groq trả HTTP 400 với `repetition_penalty` → chỉ gửi tham số chuẩn OpenAI."""
+    session = FakeSession([FakeResponse(200, ok_payload("ok"))])
+    backend = make_backend(session)
+    backend.generate(
+        [{"role": "user", "content": "x"}],
+        temperature=0, max_new_tokens=64, repetition_penalty=1.05, top_k=5, num_beams=3,
+    )
+    body = session.calls[0]["body"]
+    assert body["max_tokens"] == 64 and body["temperature"] == 0
+    assert not {"repetition_penalty", "top_k", "num_beams", "max_new_tokens"} & set(body)

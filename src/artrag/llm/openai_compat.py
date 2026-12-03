@@ -20,6 +20,14 @@ RETRYABLE_STATUS = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
 #: Độ dài tối đa của body lỗi (tránh in cả lỗi rất lớn ra console).
 _MAX_ERROR_BODY = 500
 
+#: Tham số sinh mà API chuẩn OpenAI chấp nhận. Tham số riêng của HF
+#: (``repetition_penalty``, ``top_k``, ``num_beams``...) bị bỏ, vì Groq trả
+#: HTTP 400 với thuộc tính lạ (phát hiện khi verify T7.1).
+OPENAI_GEN_PARAMS: frozenset[str] = frozenset(
+    {"temperature", "top_p", "max_tokens", "stop", "seed", "n",
+     "frequency_penalty", "presence_penalty", "response_format"}
+)
+
 
 def _parse_retry_after(headers: Any) -> float | None:
     """Đọc header `Retry-After` (số giây) nếu có."""
@@ -104,6 +112,7 @@ class OpenAICompatBackend:
         params.setdefault("max_tokens", 256)
         if "max_new_tokens" in params:
             params["max_tokens"] = params.pop("max_new_tokens")
+        params = {k: v for k, v in params.items() if k in OPENAI_GEN_PARAMS}
 
         body: dict[str, Any] = {
             "model": self.model,

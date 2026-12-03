@@ -374,17 +374,19 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 
 ## M7. Giao diện Gradio (tuần 3)
 
-### [ ] T7.1 Tab Hỏi đáp (§7.1)
+### [x] T7.1 Tab Hỏi đáp (§7.1)
 - **Files**: `src/artrag/app/gradio_app.py`, `src/artrag/app/render.py` (render citation thành markdown/HTML, hàm thuần, có test).
 - **Verify**: `uv run python -m artrag.app.gradio_app` rồi kiểm tra tay theo checklist:
-  - [ ] câu trả lời có citation tô màu;
-  - [ ] gallery khớp nhãn;
-  - [ ] câu từ chối hiển thị lý do;
-  - [ ] trace và thời gian theo bước;
-  - [ ] slider K và preset trọng số có tác dụng;
-  - [ ] đổi backend;
-  - [ ] upload ảnh;
-  - [ ] lịch sử phiên.
+  - [x] câu trả lời có citation tô màu;
+  - [x] gallery khớp nhãn;
+  - [x] câu từ chối hiển thị lý do;
+  - [x] trace và thời gian theo bước;
+  - [x] slider K và preset trọng số có tác dụng (preset chỉ có tác dụng khi rerank chạy; mặc định `rerank.mode=visual_only`);
+  - [x] đổi backend;
+  - [x] upload ảnh;
+  - [x] lịch sử phiên.
+- **Kết quả (2026-12-03)**: verify bằng `gradio_client` trên app thật (`/ask`, `/restore`): Mount Sainte-Victoire → Cézanne [IMG-01] (qwen-local và groq); câu giá bán → ⛔ LLM_DECLINED; upload ảnh có [IMG-U]; câu rỗng → cảnh báo; restore lịch sử OK. 22 test app. Sửa kèm: `openai_compat` bỏ tham số không chuẩn OpenAI (`repetition_penalty` làm Groq trả HTTP 400 → T2 `t2_rag_api` cũng bị ảnh hưởng); hiển thị NaN họa sĩ; badge citation là `<span>` (gallery không có anchor).
+- **Lỗi pipeline phát hiện (chưa sửa, ngoài phạm vi T7.1)**: (1) upload ảnh kèm câu "Bức tranh này do ai vẽ?" → top-1 sai (nhánh text kéo lệch fuse), chỉ ảnh thì đúng; (2) chỉ ảnh, không câu hỏi → NO_VALID_CITATION; (3) câu Seurat ngoài kho không bị từ chối, LLM suy năm từ một bản nghiên cứu (cần T8.2 hiệu chỉnh τ).
 
 ### [ ] T7.2 Tab Tìm kiếm ảnh và tab Caption/VQA (§7.2, §7.3)
 - **Verify**: checklist:
