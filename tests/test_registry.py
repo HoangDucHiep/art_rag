@@ -432,3 +432,19 @@ def test_model_spec_roundtrip_dict():
     assert data["name"] == "a"
     assert data["pinned"] is True
     assert data["devices"] == ["cuda", "cpu"]
+
+
+def test_create_registry_shared_instance_per_config():
+    """Gọi nhiều lần với cùng config → cùng registry (model không nạp lại)."""
+    from artrag.config import Config
+    from artrag.registry import reset_shared_registries
+
+    reset_shared_registries()
+    try:
+        cfg = Config({"vram_budget_mb": 1234})
+        a, b = create_registry(cfg), create_registry(cfg)
+        assert a is b
+        assert create_registry(Config({"vram_budget_mb": 999})) is not a
+        assert create_registry(cfg, device_manager=FakeDeviceManager()) is not a
+    finally:
+        reset_shared_registries()

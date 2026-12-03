@@ -149,3 +149,48 @@ def test_vqa_rows_and_choices():
     assert rows == [[1, "q1", "a1", "0.500", 12]] and render.vqa_history_rows(None) == []
     choices = render.artwork_choices({"cma-2": {"title": "T2", "artist": ""}, "cma-1": {"title": "T1", "artist": "A"}})
     assert choices == [("cma-1 — T1 (A)", "cma-1"), ("cma-2 — T2", "cma-2")]
+
+
+# --- T7.3 -------------------------------------------------------------------
+
+
+def test_friendly_error_variants():
+    from artrag.errors import BackendError, DataNotReadyError
+
+    text = render.friendly_error(BackendError("Hết key", hint="đặt GROQ_API_KEY"))
+    assert "Hết key" in text and "Gợi ý: đặt GROQ_API_KEY" in text and "đổi backend" in text
+    assert "Gợi ý" in render.friendly_error(DataNotReadyError("Thiếu KB", hint="chạy build_kb"))
+    assert "đổi backend" not in render.friendly_error(DataNotReadyError("x", hint="y"))
+    assert "hỏng" in render.friendly_error(OSError("cannot identify image file"))
+    assert render.friendly_error(RuntimeError("boom")) == "❌ RuntimeError: boom"
+    assert render.friendly_error(ValueError("Hãy nhập")) == "❌ Hãy nhập"
+    assert "Traceback" not in render.friendly_error(RuntimeError("x\nTraceback"))[:20]
+
+
+def test_status_badge_error_backend_hint():
+    resp = {"abstained": True, "abstain_reason": "ERROR", "detail": "BackendError: mất mạng (gợi ý: kiểm tra mạng)"}
+    text = render.status_badge(resp)
+    assert "mất mạng" in text and "đổi backend" in text
+    assert "đổi backend" not in render.status_badge({"abstained": True, "abstain_reason": "ERROR", "detail": "KeyError"})
+
+
+def test_model_rows_and_system_markdown():
+    reg = {"loaded": 1, "budget_mb": 3600, "vram_est_mb": 300, "vram_measured_mb": 250.5, "warnings": ["w1"],
+           "models": {"clip": {"task": "clip", "device": "cuda:0", "dtype": "fp16", "est_vram_mb": 296,
+                               "vram_measured_mb": None, "load_ms": 900}}}
+    rows = render.model_rows(reg)
+    assert rows == [["clip", "clip", "cuda:0", "fp16", 296, "-", 900]] and render.model_rows({}) == []
+    info = {
+        "profile": "local", "config_hash": "abc", "backend_default": "hf_local", "data_dir": "/d",
+        "kb": {"artworks": 2210, "chunks": None, "artists": 5, "images_on_disk": 2200, "kb_hash": "H1"},
+        "indexes": {"clip": {"exists": True, "files_mb": {"emb.npy": 4.3}, "total_mb": 4.3,
+                             "meta": {"n": 2210, "dim": 512, "kb_hash": "OLD"}},
+                    "text": {"exists": False}},
+        "registry": reg, "cuda": {"available": True, "device": "GTX", "allocated_mb": 1.0, "reserved_mb": 2.0, "peak_mb": 3.0},
+    }
+    md = render.system_markdown(info)
+    for needle in ("local", "`abc`", "2,210", "không rõ", "2,200", "`H1`", "4.3 MB", "lệch", "chưa có index",
+                   "250.5 MB", "w1", "GTX"):
+        assert needle in md
+    assert "chạy CPU" in render.system_markdown({"cuda": {"available": False}})
+    assert "chưa được nạp" in render.system_markdown({"cuda": {"available": None, "note": "torch chưa được nạp"}})

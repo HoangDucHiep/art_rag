@@ -441,6 +441,8 @@ Xem 6.3. Lỗi API (rate limit kéo dài, mất mạng) thì trả `abstain_reas
 - Config sau khi gộp được hash thành `config_hash` và ghi vào trace và kết quả thí nghiệm.
 
 ### 6.2 `ModelRegistry`
+> **Ghi chú (2026-12-03, T7.3):** `create_registry(cfg)` trả về **một instance dùng chung** cho cùng (specs, budget, evict_to); chỉ tạo mới khi truyền `device_manager`/`loaders` (test). Lý do: các bước retrieve/rerank/evidence/query gọi `create_registry` ở mỗi truy vấn, trước đây mỗi lần tạo registry mới nên model bị nạp lại từ đĩa mỗi câu và ngân sách VRAM/LRU không có tác dụng.
+
 `configs/models.yaml`:
 ```yaml
 clip:        {task: clip,       hf_id: openai/clip-vit-base-patch32,       dtype: fp16, est_vram_mb: 350,  devices: [cuda, cpu]}

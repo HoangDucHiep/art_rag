@@ -396,9 +396,11 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
   - [x] hỏi nhiều câu VQA trên một ảnh, có lịch sử.
 - **Kết quả (2026-12-03)**: verify bằng `gradio_client` (`/search`, `/caption`, `/vqa`): "two men rowing a boat" T2 → CLIP-only xếp Eakins #2, +BLIP đẩy lên #1 (itm 0,989); truy vấn VI qua dịch → Eakins #1 ở cả hai lưới; caption greedy/beam3/beam5 có ms (beam 5 dài hơn); VQA 3 câu trên cùng ảnh → lịch sử 3 dòng, đổi ảnh → reset; truy vấn rỗng → thông báo lỗi. 59 test app/render/llm. Lần dịch đầu tiên ~60 s (nạp vinai trên CPU).
 
-### [ ] T7.3 Ổn định
+### [x] T7.3 Ổn định
 - **Nội dung**: queue, thông báo lỗi thân thiện (thử: tắt mạng khi dùng backend groq, ảnh hỏng, câu hỏi rỗng), tab Hệ thống, `--share`, `--profile`.
 - **Verify**: checklist lỗi ở trên không làm sập app; latency của câu hỏi thứ hai thấp hơn câu đầu (nhờ cache và model đã nạp).
+- **Kết quả (2026-12-03)**: verify bằng `gradio_client` trên app thật: tab Hệ thống (2.210 tác phẩm, 10.575 chunk, index 4,36/41,62 MB, model đã nạp, VRAM GTX 1650); groq mất mạng (`--set backends.groq.base_url=http://127.0.0.1:9`) → ⛔ ERROR kèm gợi ý đổi backend, app không sập; id không có → thông báo rõ; ảnh hỏng bị Gradio chặn ở preprocess → bật `show_error=True` để toast hiện lý do; câu thứ 2, 3 nhanh hơn câu đầu (79 → 46 → 37 s). 70 test app; full suite 1184 passed.
+- **Sửa lỗi lớn kèm theo**: `create_registry()` tạo registry mới mỗi lần gọi → retrieve/rerank/evidence/query nạp lại model mỗi truy vấn, ngân sách VRAM/LRU vô tác dụng. Nay dùng chung instance theo config (SYSTEM_DESIGN §6.2). Bước retrieve từ câu thứ 2: 11–31 s → ~1–1,5 s.
 
 ---
 

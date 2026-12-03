@@ -134,6 +134,7 @@ class ImageTools:
         from PIL import Image  # noqa: PLC0415
 
         with Image.open(path) as image:
+            image.load()  # ảnh cắt cụt/hỏng ném lỗi tại đây thay vì ở model
             return image.convert("RGB")
 
     def pick_image(self, kb_choice: Any, upload: Any) -> tuple[str, str]:
@@ -141,6 +142,8 @@ class ImageTools:
         if upload:
             return f"upload:{upload}", str(upload)
         aid = self.resolve_artwork(kb_choice)
+        if aid is None and str(kb_choice or "").strip():
+            raise ValueError(f"Không tìm thấy tác phẩm {str(kb_choice).strip()!r} trong kho (thử mã cma-… hoặc tiêu đề).")
         if aid is None:
             raise ValueError("Hãy chọn một tác phẩm trong kho (mã hoặc tiêu đề) hoặc tải ảnh lên.")
         path = self.kb()[aid]["image_path"]

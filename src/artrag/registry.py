@@ -615,12 +615,28 @@ def load_model_specs(cfg: Config | Mapping[str, Any] | None = None) -> dict[str,
         specs[name] = ModelSpec.from_dict(name, merged)
     return specs
 
+#: Registry dùng chung theo cấu hình (xem `create_registry`).
+_SHARED_REGISTRIES: dict[str, ModelRegistry] = {}
+
+
+def reset_shared_registries() -> None:
+    """Xoá cache registry dùng chung (cho test / giải phóng toàn bộ model)."""
+    _SHARED_REGISTRIES.clear()
+
+
 def create_registry(
     cfg: Config | Mapping[str, Any] | None = None,
     device_manager: DeviceManager | None = None,
     loaders: Mapping[str, Callable[[ModelSpec, str, str], tuple[Any, Any]]] | None = None,
 ) -> ModelRegistry:
-    """Tạo registry từ config (dùng `vram_budget_mb` của profile)."""
+    """Registry theo config (dùng `vram_budget_mb` của profile).
+
+    Khi không truyền `device_manager`/`loaders`, trả về **một instance dùng
+    chung** cho mọi lời gọi có cùng (specs, budget, evict_to). Các bước
+    retrieve/rerank/evidence/query gọi hàm này ở mỗi truy vấn; trước đây mỗi
+    lần tạo registry mới nên model bị nạp lại từ đĩa mỗi câu hỏi và ngân sách
+    VRAM/LRU không có tác dụng (phát hiện khi verify T7.3).
+    """
     specs = load_model_specs(cfg)
     budget = 0
     evict_to = "cpu"
@@ -631,13 +647,20 @@ def create_registry(
         elif isinstance(cfg, Mapping):
             budget = int(cfg.get("vram_budget_mb", 0) or 0)
             evict_to = str(cfg.get("models", {}).get("evict_to", "cpu") or "cpu")
-    return ModelRegistry(
+    shared = device_manager is None and loaders is None
+    key = repr((sorted(specs.items()), budget, evict_to)) if shared else ""
+    if shared and key in _SHARED_REGISTRIES:
+        return _SHARED_REGISTRIES[key]
+    registry = ModelRegistry(
         specs=specs,
         device_manager=device_manager,
         vram_budget_mb=budget,
         evict_to=evict_to,
         loaders=loaders,
     )
+    if shared:
+        _SHARED_REGISTRIES[key] = registry
+    return registry
 
 
 # ---------------------------------------------------------------------------

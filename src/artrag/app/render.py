@@ -101,6 +101,8 @@ def status_badge(response: Mapping[str, Any]) -> str:
     if response.get("abstained"):
         text = f"⛔ Từ chối — {reason_text(response.get('abstain_reason'))}"
         detail = str(response.get("detail") or "").strip()
+        if response.get("abstain_reason") == "ERROR" and "Backend" in detail:
+            detail += " — hãy thử đổi backend LLM ở cột trái."
         return f"{text} ({detail})" if detail else text
     n = len(response.get("citations") or [])
     return f"✅ Có dẫn chứng ({n} citation)"
@@ -322,3 +324,102 @@ def artwork_choices(kb: Mapping[str, Mapping[str, Any]]) -> list[tuple[str, str]
         label = f"{aid} — {_text(rec.get('title'), '?')}" + (f" ({artist})" if artist else "")
         result.append((label, aid))
     return result
+
+
+# ---------------------------------------------------------------------------
+# T7.3: lỗi thân thiện và tab Hệ thống
+# ---------------------------------------------------------------------------
+
+
+def friendly_error(exc: BaseException) -> str:
+    """Thông báo lỗi ngắn cho người dùng (không traceback).
+
+    - `ArtragError`: thông điệp + `hint`; `BackendError` thêm gợi ý đổi backend.
+    - Lỗi mở ảnh (PIL/OSError): báo ảnh hỏng.
+    - Còn lại: ``Tên lỗi: nội dung`` cắt ngắn.
+    """
+    name = type(exc).__name__
+    message = str(getattr(exc, "message", "") or exc).strip()
+    hint = getattr(exc, "hint", None)
+    if name in ("UnidentifiedImageError", "DecompressionBombError") or (
+        isinstance(exc, OSError) and "image" in message.lower()
+    ):
+        return "❌ Ảnh tải lên bị hỏng hoặc không phải ảnh hợp lệ. Hãy thử ảnh JPG/PNG khác."
+    parts = [f"❌ {message[:300] or name}"]
+    if hint:
+        parts.append(f"Gợi ý: {str(hint)[:300]}")
+    if "Backend" in name:
+        parts.append("Hãy thử đổi backend LLM (ví dụ qwen-local) hoặc kiểm tra mạng và API key.")
+    elif not hasattr(exc, "hint") and not isinstance(exc, ValueError):
+        parts[0] = f"❌ {name}: {message[:300]}"
+    return " ".join(parts)
+
+
+def _fmt_mb(value: Any) -> str:
+    return "-" if value is None else f"{float(value):.1f} MB"
+
+
+def _count(value: Any) -> str:
+    return "không rõ" if value is None else f"{int(value):,}"
+
+
+MODEL_HEADERS = ["Model", "Tác vụ", "Thiết bị", "dtype", "VRAM ước tính (MB)", "VRAM đo (MB)", "Nạp (ms)"]
+
+
+def model_rows(registry: Mapping[str, Any]) -> list[list[Any]]:
+    """Hàng bảng model đã nạp từ `registry.stats()`."""
+    models = (registry or {}).get("models") or {}
+    return [
+        [
+            name, m.get("task", ""), m.get("device", ""), m.get("dtype", ""),
+            m.get("est_vram_mb", ""), m.get("vram_measured_mb") if m.get("vram_measured_mb") is not None else "-",
+            m.get("load_ms", ""),
+        ]
+        for name, m in models.items()
+    ]
+
+
+def system_markdown(info: Mapping[str, Any]) -> str:
+    """Markdown tóm tắt tab Hệ thống từ `collect_system_info`."""
+    kb = info.get("kb") or {}
+    lines = [
+        "### Cấu hình",
+        f"- Profile: **{info.get('profile') or '-'}** · config_hash: `{info.get('config_hash', '-')}`",
+        f"- Backend mặc định: **{info.get('backend_default') or '-'}**",
+        f"- data_dir: `{info.get('data_dir', '-')}`",
+        "### Kho dữ liệu",
+        f"- Tác phẩm: **{_count(kb.get('artworks'))}** · chunk: **{_count(kb.get('chunks'))}**"
+        f" · họa sĩ: {_count(kb.get('artists'))} · ảnh trên đĩa: **{_count(kb.get('images_on_disk'))}**",
+        f"- kb_hash: `{kb.get('kb_hash') or 'không rõ'}`",
+        "### Index",
+    ]
+    for name, label in (("clip", "CLIP (ảnh)"), ("text", "BGE-M3 (chunk)")):
+        idx = (info.get("indexes") or {}).get(name) or {}
+        if not idx.get("exists"):
+            lines.append(f"- {label}: chưa có index")
+            continue
+        files = ", ".join(f"{f} {mb} MB" for f, mb in idx["files_mb"].items())
+        meta = idx.get("meta") or {}
+        stale = ""
+        if meta.get("kb_hash") and kb.get("kb_hash") and meta["kb_hash"] != kb["kb_hash"]:
+            stale = " ⚠️ kb_hash lệch KB hiện tại"
+        lines.append(f"- {label}: **{idx['total_mb']} MB** ({files}); n={meta.get('n', '?')}, dim={meta.get('dim', '?')}{stale}")
+    reg = info.get("registry") or {}
+    lines += [
+        "### Model và VRAM",
+        f"- Đã nạp: **{reg.get('loaded', 0)}** model · ngân sách {_fmt_mb(reg.get('budget_mb'))}"
+        f" · ước tính {_fmt_mb(reg.get('vram_est_mb'))} · đo được {_fmt_mb(reg.get('vram_measured_mb'))}",
+    ]
+    for warning in reg.get("warnings") or []:
+        lines.append(f"- ⚠️ {warning}")
+    cuda = info.get("cuda") or {}
+    if cuda.get("available"):
+        lines.append(
+            f"- CUDA: **{cuda['device']}** · allocated {cuda['allocated_mb']} MB · "
+            f"reserved {cuda['reserved_mb']} MB · peak {cuda['peak_mb']} MB"
+        )
+    elif cuda.get("available") is False:
+        lines.append("- CUDA: không khả dụng (chạy CPU)")
+    else:
+        lines.append(f"- CUDA: {cuda.get('note', 'không rõ')}")
+    return "\n".join(lines)

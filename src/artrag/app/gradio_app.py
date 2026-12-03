@@ -102,11 +102,11 @@ def weight_presets(cfg: Any) -> dict[str, tuple[float, float]]:
 
 
 def _tool_error(exc: BaseException) -> str:
-    return f"❌ {type(exc).__name__}: {str(exc)[:300]}"
+    return render.friendly_error(exc)
 
 
 def _error_status(exc: BaseException) -> str:
-    return f"❌ Lỗi khi xử lý: {type(exc).__name__}: {str(exc)[:300]}. Hãy thử lại hoặc đổi backend."
+    return render.friendly_error(exc)
 
 
 class AppService:
@@ -231,6 +231,19 @@ class AppService:
         status = f"⏱ {res['ms']} ms · độ tin cậy {res['conf']:.2f}"
         return (render.vqa_history_rows(items), res["a"], status, new_state)
 
+    # -- tab Hệ thống (§7 mục 4) -----------------------------------------
+    def system(self) -> tuple[Any, ...]:
+        """Nút Làm mới: ``(markdown, bảng model, JSON đầy đủ)``; chỉ đọc, không nạp model."""
+        from artrag.app.system import collect_system_info  # noqa: PLC0415
+
+        try:
+            info = collect_system_info(
+                self.cfg, self.registry_stats(), str(_cfg_get(self.cfg, "llm.backend", ""))
+            )
+        except Exception as exc:  # noqa: BLE001
+            return (_tool_error(exc), [], {})
+        return (render.system_markdown(info), render.model_rows(info["registry"]), info)
+
     @staticmethod
     def reset_vqa() -> tuple[Any, ...]:
         """Đổi ảnh: xoá lịch sử VQA. Trả ``(state, bảng, câu trả lời, trạng thái)``."""
@@ -273,6 +286,8 @@ class AppService:
             return ("", _EMPTY_INPUT_MSG, [], [], [], {}, self.registry_stats(), history, [])
         backend = self.backends.get(backend_label) or next(iter(self.backends.values()))
         try:
+            if image:
+                self.tools.load_image(image)  # ảnh hỏng → báo ngay, không chạy pipeline
             from artrag.pipeline.rag import RAGRequest  # noqa: PLC0415
 
             top_k, overrides = render.build_overrides(
@@ -337,6 +352,7 @@ def build_app(
     cfg: Any = None,
     pipeline_factory: Callable[[Any, str], Any] | None = None,
     tool_components: Mapping[str, Callable[..., Any]] | None = None,
+    queue_size: int | None = None,
 ):
     """Dựng `gr.Blocks`; pipeline chỉ được nạp khi có câu hỏi đầu tiên."""
     import gradio as gr  # noqa: PLC0415
@@ -491,8 +507,14 @@ def build_app(
                     trigger(service.reset_vqa, None, [vqa_state, v_df, v_answer, v_status],
                             api_name=False)
             with gr.Tab("Hệ thống"):
-                gr.Markdown("Sẽ làm ở T7.3.")
-        demo.queue(default_concurrency_limit=1)
+                sys_btn = gr.Button("Làm mới", variant="primary")
+                sys_md = gr.Markdown()
+                sys_models = gr.Dataframe(headers=render.MODEL_HEADERS, label="Model đã nạp",
+                                          interactive=False)
+                with gr.Accordion("JSON đầy đủ", open=False):
+                    sys_json = gr.JSON()
+                sys_btn.click(service.system, None, [sys_md, sys_models, sys_json], api_name="system")
+        demo.queue(default_concurrency_limit=1, max_size=queue_size)
     demo.service = service  # tiện cho test / script
     return demo
 
@@ -514,6 +536,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--share", action="store_true", help="tạo link công khai của Gradio")
     parser.add_argument("--port", type=int, default=7860)
     parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--queue-size", type=int, default=None,
+                        help="số yêu cầu tối đa trong hàng đợi (mặc định: không giới hạn)")
     return parser
 
 
@@ -525,8 +549,20 @@ def main(argv: list[str] | None = None) -> int:
             pass
     args = build_arg_parser().parse_args(argv)
     cfg = load_config(profile=args.profile, overrides=args.overrides)
-    demo = build_app(cfg)
-    demo.launch(server_name=args.host, server_port=args.port, share=args.share)
+    demo = build_app(cfg, queue_size=args.queue_size)
+    _, local_url, share_url = demo.launch(
+        server_name=args.host, server_port=args.port, share=args.share, prevent_thread_lock=True,
+        # Ảnh upload hỏng bị Gradio từ chối ngay ở bước preprocess (trước handler):
+        # show_error để toast hiện lý do thật thay vì "Error" chung chung.
+        show_error=True,
+    )
+    print(f"Running on local URL: {local_url}", flush=True)
+    if share_url:
+        print(f"Running on public URL: {share_url}", flush=True)
+    try:
+        demo.block_thread()
+    except KeyboardInterrupt:
+        demo.close()
     return 0
 
 

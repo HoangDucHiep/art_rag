@@ -248,3 +248,93 @@ def test_build_app_has_new_endpoints():
     names = {d.get("api_name") for d in demo.get_config_file()["dependencies"]}
     assert {"ask", "restore", "search", "caption", "vqa"} <= names
     assert demo.service.tools.choices()[0] == ("cma-1 — Sunset (Monet)", "cma-1")
+
+
+# --- T7.3: lỗi thân thiện, tab Hệ thống ------------------------------------
+
+from artrag.errors import BackendError  # noqa: E402
+
+
+def test_corrupt_upload_everywhere_is_friendly(tmp_path):
+    bad = tmp_path / "bad.jpg"
+    bad.write_bytes(b"not an image")
+    svc = app.AppService(CFG, lambda cfg, b: FakePipeline(b), {"kb": lambda: KB})  # load_image thật
+    ask_out = ask(svc, image=str(bad))
+    assert "hỏng" in ask_out[1] and ask_out[7] == []
+    assert "hỏng" in svc.caption(None, str(bad), "greedy", 10, 0.0)[1]
+    assert "hỏng" in svc.vqa(None, str(bad), "q?", 10, None)[2]
+
+
+def test_backend_error_pipeline_raises_shows_hint():
+    class Failing:
+        def answer(self, request):
+            raise BackendError("Không kết nối được groq", hint="kiểm tra mạng hoặc GROQ_API_KEY")
+
+    svc = app.AppService(CFG, lambda cfg, b: Failing())
+    status = ask(svc)[1]
+    assert "Không kết nối được groq" in status and "Gợi ý: kiểm tra mạng" in status and "đổi backend" in status
+
+
+def test_backend_error_in_response_rendered_nicely():
+    class Degraded:
+        def answer(self, request):
+            return RAGResponse(answer="Xin lỗi", abstained=True, abstain_reason="ERROR",
+                               detail="BackendError: hết mạng (gợi ý: kiểm tra mạng)")
+
+    out = ask(app.AppService(CFG, lambda cfg, b: Degraded()))
+    assert out[1].startswith("⛔") and "hết mạng" in out[1] and "đổi backend" in out[1]
+
+
+def test_unknown_artwork_id_friendly():
+    svc, _ = make_tools()
+    assert "Không tìm thấy" in svc.caption("cma-999999", None, "greedy", 10, 0.0)[1]
+    assert "Không tìm thấy" in svc.vqa("zzz", None, "q?", 10, None)[2]
+
+
+def test_system_tab_with_fake_registry_and_tmp_data(tmp_path):
+    import pandas as pd
+
+    kb = tmp_path / "kb"
+    kb.mkdir()
+    pd.DataFrame({"artwork_id": ["cma-1", "cma-2"], "image_path": ["images/cma-1.jpg", ""]}).to_parquet(kb / "artworks.parquet")
+    pd.DataFrame({"chunk_id": ["a", "b", "c"]}).to_parquet(kb / "chunks.parquet")
+    (tmp_path / "images").mkdir()
+    (tmp_path / "images" / "cma-1.jpg").write_bytes(b"x")
+    clip = tmp_path / "index" / "clip"
+    clip.mkdir(parents=True)
+    (clip / "emb.npy").write_bytes(b"0" * 1048576)
+    (clip / "meta.json").write_text('{"n": 2, "dim": 512, "kb_hash": "zz"}', encoding="utf-8")
+    cfg = Config({**CFG.raw, "paths": {"data_dir": str(tmp_path)}, "profile": "local"})
+
+    class FakeRegistry:
+        def stats(self):
+            return {"loaded": 1, "budget_mb": 3600, "vram_est_mb": 296, "vram_measured_mb": 100.0, "warnings": [],
+                    "models": {"clip": {"task": "clip", "device": "cpu", "dtype": "fp32", "est_vram_mb": 296,
+                                        "vram_measured_mb": None, "load_ms": 5}}}
+
+    svc = app.AppService(cfg, lambda c, b: None)
+    svc._registry = FakeRegistry()
+    md, rows, info = svc.system()
+    assert info["kb"]["artworks"] == 2 and info["kb"]["chunks"] == 3
+    assert info["kb"]["images_on_disk"] == 1 and info["indexes"]["clip"]["files_mb"]["emb.npy"] == 1.0
+    assert info["indexes"]["clip"]["meta"]["kb_hash"] == "zz" and info["indexes"]["text"]["exists"] is False
+    assert rows[0][0] == "clip" and "2" in md and "chưa có index" in md and info["profile"] == "local"
+    assert len(info["config_hash"]) == 16 and info["cuda"]["available"] in (None, True, False)
+
+
+def test_system_tab_empty_data_dir_does_not_crash(tmp_path):
+    cfg = Config({**CFG.raw, "paths": {"data_dir": str(tmp_path / "nothing")}})
+    md, rows, info = app.AppService(cfg, lambda c, b: None).system()
+    assert info["kb"]["artworks"] is None and rows == [] and "không rõ" in md
+
+
+def test_startup_loads_no_model_and_system_endpoint():
+    made = []
+    demo = app.build_app(CFG, lambda cfg, b: made.append(b), {"kb": lambda: KB}, queue_size=5)
+    names = {d.get("api_name") for d in demo.get_config_file()["dependencies"]}
+    assert "system" in names and made == [] and demo.service._registry is None
+
+
+def test_cli_args():
+    args = app.build_arg_parser().parse_args(["--queue-size", "3", "--share", "--profile", "colab"])
+    assert (args.queue_size, args.share, args.profile) == (3, True, "colab")
