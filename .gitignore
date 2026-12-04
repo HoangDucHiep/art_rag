@@ -56,3 +56,10 @@ GEMINI.md
 .windsurf/
 .aider*
 .codex/
+
+# Log chay thu va script tam/chan doan cuc bo
+*.log
+scripts/_*.py
+scripts/mutation_t62.py
+results/**/*.before_repair.jsonl
+results/**/*.with_errors.jsonl
