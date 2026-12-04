@@ -32,7 +32,6 @@ flowchart LR
 
 - `src/artrag/` — package Python: dữ liệu, index, pipeline, LLM, app và eval.
 - `configs/` — cấu hình mặc định, profile, prompt và thí nghiệm.
-- `docs/` — thiết kế hệ thống và kế hoạch triển khai.
 - `notebooks/` — notebook Colab/Kaggle dạng wrapper gọi package.
 - `tests/` — kiểm thử.
 - `data/` — dữ liệu và artefact cục bộ (không commit).
@@ -46,7 +45,7 @@ Yêu cầu Python 3.11 (project hỗ trợ Python `>=3.11,<3.13`) và `uv`:
 uv sync
 ```
 
-Máy GTX 1650 4GB dùng profile `local` (các model GPU dùng fp16 khi phù hợp; BGE-M3 chạy CPU). Colab/Kaggle với T4 dùng profile tương ứng:
+Máy cá nhân dùng profile `local` (model GPU chạy fp16 khi phù hợp, ngân sách VRAM cấu hình được). Colab/Kaggle với GPU T4 dùng profile tương ứng:
 
 ```bash
 uv run python -m artrag.pipeline.rag --profile local --help
@@ -129,9 +128,38 @@ uv run python -m artrag.eval.error_analysis --exp base --results-dir results
 
 Sau hiệu chỉnh, chép các ngưỡng được in ra vào `configs/default.yaml`. `notebooks/kaggle_eval.ipynb` là notebook dùng cho các lượt đánh giá nặng.
 
-## Notebook nộp bài
+## Notebook nộp bài (Kaggle / Colab)
 
-Mở `notebooks/final_end_to_end.ipynb` trên Google Colab. Đặt artefact tại `MyDrive/art_rag/artifacts.zip` hoặc cấu hình `ARTIFACTS_URL`. Nếu muốn dùng API LLM, thêm `GROQ_API_KEY` vào Colab Secrets và đặt `USE_API_LLM=True`. Chọn **Runtime → Run all**.
+Notebook `notebooks/final_end_to_end.ipynb` chạy từ đầu đến cuối (31 ô): kiểm tra kho, thống kê, demo pipeline, truy xuất ảnh, caption/VQA, đánh giá trực tiếp 10 mẫu, bảng và biểu đồ kết quả, phân tích lỗi, Gradio. Notebook chỉ gọi package `artrag`. Tự nhận môi trường (Kaggle, Colab hoặc local) và chọn profile tương ứng. Cả hai nền tảng đều cần **artefact** (`artifacts.zip`, tạo bằng `python -m artrag.tools.artifacts pack`, không nằm trong repo).
+
+### Kaggle
+
+1. Tạo **Dataset** mới, tải lên `artifacts.zip` (hoặc thư mục đã giải nén có `manifest.json`, `kb/`, `images/`, `index/`).
+2. Tạo Notebook mới: **File → Import Notebook** và chọn `notebooks/final_end_to_end.ipynb` (hoặc dán link GitHub của repo).
+3. Cột bên phải: **Accelerator = GPU T4 x2** (hoặc P100), **Internet = On** (cần xác minh số điện thoại; để clone repo và tải model từ Hugging Face).
+4. **Add Input** → chọn Dataset ở bước 1. Notebook tự tìm `artifacts.zip` hoặc thư mục `manifest.json` dưới `/kaggle/input` và giải nén vào `data/`.
+5. (Tuỳ chọn) dùng LLM qua API: **Add-ons → Secrets**, thêm `GROQ_API_KEY`; trong ô cấu hình đặt `USE_API_LLM = True`. Không in khoá ra màn hình.
+6. **Run All** (hoặc **Save Version → Save & Run All**). Ô cuối mở Gradio, đường dẫn công khai dạng `*.gradio.live` in ngay dưới ô.
+
+### Google Colab
+
+1. Tải `artifacts.zip` lên Google Drive tại `MyDrive/art_rag/artifacts.zip` (hoặc đặt `ARTIFACTS_URL` ở ô cấu hình).
+2. Mở notebook từ GitHub: **File → Open notebook → GitHub**, dán `https://github.com/HoangDucHiep/art_rag`, chọn `notebooks/final_end_to_end.ipynb`.
+3. **Runtime → Change runtime type → T4 GPU**.
+4. (Tuỳ chọn) API LLM: biểu tượng chìa khoá (**Secrets**) → thêm `GROQ_API_KEY`, bật quyền truy cập notebook; đặt `USE_API_LLM = True`.
+5. **Runtime → Run all**; cho phép gắn Google Drive khi được hỏi.
+
+### Các biến ở ô cấu hình
+
+| Biến | Ý nghĩa |
+|---|---|
+| `USE_API_LLM` | `True`: dùng profile `api` (LLM qua Groq) thay Qwen2.5 cục bộ |
+| `ARTIFACTS_SOURCE`, `ARTIFACTS_PATH`, `ARTIFACTS_URL` | Nơi lấy `artifacts.zip` (Drive hoặc link tải) |
+| `RUN_LIVE_EVAL_LIMIT` | Số mẫu của lượt đánh giá chạy trực tiếp (mặc định 10) |
+| `RUN_FULL_MATRIX` | `True`: chạy lại toàn bộ ma trận thí nghiệm (rất lâu) |
+| `REGENERATE_TABLES` | `True`: tổng hợp lại bảng và biểu đồ trong `results/` |
+
+Ghi chú: artefact đóng gói hiện chứa chỉ mục cơ sở (CLIP ViT-B/32, BGE-M3, caption BLIP). Các nâng cấp T10 (CLIP ViT-L/14, caption VLM) cần dựng lại chỉ mục cục bộ (`python -m artrag.index.vlm_captions`, xem `configs/experiments/t10_*.yaml`) và cần khoá `NVIDIA_API_KEY`; mặc định bị tắt nên notebook chạy được mà không cần chúng.
 
 ## Kiểm thử
 
