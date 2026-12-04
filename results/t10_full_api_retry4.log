@@ -1,0 +1,41 @@
+[35/163] ans-0035 error 32521 ms
+[37/163] ans-0037 error 3250 ms
+[44/163] ans-0044 error 2279 ms
+[46/163] ans-0046 error 2386 ms
+[52/163] ans-0052 error 3196 ms
+[53/163] ans-0053 error 3472 ms
+[54/163] ans-0054 error 2848 ms
+[62/163] ans-0062 error 2529 ms
+[63/163] ans-0063 error 2205 ms
+[65/163] cnt-0002 error 3077 ms
+[66/163] cnt-0003 error 3814 ms
+[72/163] cnt-0009 error 3402 ms
+[75/163] cnt-0012 error 3086 ms
+[76/163] cnt-0013 error 3675 ms
+[84/163] cnt-0021 error 3180 ms
+[88/163] cnt-0025 error 2492 ms
+[92/163] out-0004 error 2744 ms
+[93/163] out-0005 error 2782 ms
+[96/163] out-0008 error 2794 ms
+[97/163] out-0009 error 2323 ms
+[100/163] out-0012 error 2621 ms
+[104/163] out-0016 error 2856 ms
+[105/163] out-0017 error 4240 ms
+[107/163] out-0019 error 2453 ms
+[108/163] out-0020 error 2679 ms
+[155/163] noi-0002 error 2822 ms
+[156/163] noi-0003 error 3833 ms
+[159/163] noi-0006 error 3015 ms
+[160/163] noi-0007 error 2457 ms
+[161/163] noi-0008 error 2856 ms
+QA: {'total': 163, 'skipped': 133, 'ran': 30, 'errors': 30}
+Đã ghi D:\University\RAG\art_rag\results\t10_full_api\metrics.json
+{
+  "qa": {
+    "n": 163,
+    "n_error": 30,
+    "answer_correct": 0.8392857142857143,
+    "coverage": 0.7272727272727273,
+    "abstention_f1": 0.6265060240963856
+  }
+}

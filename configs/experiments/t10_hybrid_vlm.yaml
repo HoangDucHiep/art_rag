@@ -1,0 +1,16 @@
+# T10.3: hybrid + chunk mô tả VLM (so với t1_hybrid_minmax)
+#   uv run python -m artrag.eval.run_eval --exp t10_hybrid_vlm
+eval_run:
+  description: "T10.3: hybrid + chunk mô tả VLM (so với t1_hybrid_minmax)"
+  task: retrieval
+  mode: rag
+  split: test
+  query_field: query_vi
+  rerank: false
+  top_n: 50
+  rerank_n: 20
+retrieval:
+  fuse: minmax
+index:
+  text_subdir: text_vlm
+  chunks_file: chunks_vlm.parquet

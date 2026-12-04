@@ -561,3 +561,17 @@ def test_use_multilingual_clip_flag() -> None:
     assert use_multilingual_clip(multi, "hai người chèo thuyền")
     assert not use_multilingual_clip(multi, "  ")
     assert not use_multilingual_clip(multi, None)
+
+
+def test_use_description_weights_rules():
+    from artrag.config import load_config
+    from artrag.pipeline.retrieve import use_description_weights
+
+    cfg = load_config(overrides=["retrieval.describe_fallback.enabled=true"])
+    long_q = "Ai vẽ bức tranh một thiên thần nhỏ kéo vị thần chân dê trong rừng rậm xanh mướt về phía nữ thần?"
+    assert use_description_weights(cfg, "ARTIST", long_q, None, False)
+    assert not use_description_weights(cfg, "ARTIST", long_q, "Some Title", False)  # có tên tranh
+    assert not use_description_weights(cfg, "ARTIST", "Ai vẽ bức Mona Lisa?", None, False)  # ngắn
+    assert not use_description_weights(cfg, "VISUAL", long_q, None, False)  # QType đã là mô tả
+    assert not use_description_weights(cfg, "ARTIST", long_q, None, True)  # có ảnh upload
+    assert not use_description_weights(load_config(), "ARTIST", long_q, None, False)  # mặc định tắt

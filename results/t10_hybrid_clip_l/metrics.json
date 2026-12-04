@@ -1,0 +1,63 @@
+{
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.35428571428571426,
+    "recall_at_5": 0.5942857142857143,
+    "recall_at_10": 0.6571428571428571,
+    "mrr": 0.4635930691506878,
+    "precision_at_5": 0.11885714285714262,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.3142857142857143,
+        "recall_at_5": 0.6571428571428571,
+        "recall_at_10": 0.7714285714285715,
+        "mrr": 0.4811069340016708,
+        "precision_at_5": 0.13142857142857148
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.36428571428571427,
+        "recall_at_5": 0.5785714285714286,
+        "recall_at_10": 0.6285714285714286,
+        "mrr": 0.45921460293794214,
+        "precision_at_5": 0.11571428571428553
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.35428571428571426,
+        "recall_at_5": 0.5942857142857143,
+        "recall_at_10": 0.6571428571428571,
+        "mrr": 0.4635930691506878,
+        "precision_at_5": 0.11885714285714262
+      }
+    },
+    "latency_ms": {
+      "p50": 1039.853900030721,
+      "p95": 1555.5573799996641,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "t10_hybrid_clip_l",
+    "task": "retrieval",
+    "split": "test",
+    "n": {
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "a81c31ccd4555e7a",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T10.2: hybrid minmax, CLIP ViT-L/14 (so với t1_hybrid_minmax)",
+    "run_date": "2026-12-04T14:08:57",
+    "git_commit": "77f04b9"
+  }
+}

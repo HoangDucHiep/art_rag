@@ -1,0 +1,527 @@
+{
+  "qa": {
+    "n": 163,
+    "n_error": 0,
+    "n_scored": 163,
+    "answer": {
+      "n_expected_answer": 98,
+      "n_answered": 87,
+      "coverage": 0.8877551020408163,
+      "contains": 0.6551724137931034,
+      "gold_token_recall": 0.6931080094873198,
+      "alias_match": 0.011494252873563218,
+      "year_match": 0.6818181818181818,
+      "n_year_items": 22,
+      "answer_correct": 0.6666666666666666,
+      "answer_correct_overall": 0.5918367346938775,
+      "by_field": {
+        "artist_name": {
+          "n": 14,
+          "correct": 12,
+          "answer_correct": 0.8571428571428571
+        },
+        "date_begin": {
+          "n": 12,
+          "correct": 5,
+          "answer_correct": 0.4166666666666667
+        },
+        "current_location": {
+          "n": 11,
+          "correct": 10,
+          "answer_correct": 0.9090909090909091
+        },
+        "prev_owner": {
+          "n": 13,
+          "correct": 0,
+          "answer_correct": 0.0
+        },
+        "technique": {
+          "n": 12,
+          "correct": 11,
+          "answer_correct": 0.9166666666666666
+        },
+        "culture": {
+          "n": 15,
+          "correct": 10,
+          "answer_correct": 0.6666666666666666
+        },
+        "artist_bio.birth": {
+          "n": 10,
+          "correct": 10,
+          "answer_correct": 1.0
+        }
+      }
+    },
+    "citation": {
+      "n_eval": 107,
+      "n_with_citation": 107,
+      "citation_precision": 0.8411214953271028,
+      "citation_precision_macro": 0.8411214953271028,
+      "citation_hit": 0.8411214953271028,
+      "total_cited": 107,
+      "invalid_citation_rate": 0.0,
+      "answers_with_invalid_rate": 0.0,
+      "n_invalid": 0
+    },
+    "abstention": {
+      "n": 163,
+      "abstention_accuracy": 0.6257668711656442,
+      "precision": 0.3125,
+      "recall": 0.1111111111111111,
+      "f1": 0.1639344262295082,
+      "tp": 5,
+      "fp": 11,
+      "fn": 40,
+      "tn": 87,
+      "over_abstain_rate": 0.11224489795918367,
+      "premise_abstained": 0,
+      "premise_corrected": 10,
+      "premise_accepted": 10,
+      "by_group": {
+        "answerable_content": {
+          "n": 25,
+          "accuracy": 0.64,
+          "abstain_rate": 0.36
+        },
+        "answerable_title": {
+          "n": 63,
+          "accuracy": 0.9682539682539683,
+          "abstain_rate": 0.031746031746031744
+        },
+        "noisy_false_premise": {
+          "n": 20,
+          "accuracy": 0.5,
+          "abstain_rate": 0.0
+        },
+        "noisy_near_duplicate": {
+          "n": 10,
+          "accuracy": 0.0,
+          "abstain_rate": 0.0
+        },
+        "noisy_question": {
+          "n": 10,
+          "accuracy": 1.0,
+          "abstain_rate": 0.0
+        },
+        "unanswerable_missing_attr": {
+          "n": 15,
+          "accuracy": 0.0,
+          "abstain_rate": 0.0
+        },
+        "unanswerable_outside": {
+          "n": 20,
+          "accuracy": 0.25,
+          "abstain_rate": 0.25
+        }
+      }
+    },
+    "groundedness": {
+      "mean": null,
+      "n": 0
+    },
+    "performance": {
+      "steps": {
+        "abstain_gate": {
+          "n": 163,
+          "mean": 37.852760736196316,
+          "p50": 34.0,
+          "p95": 63.0
+        },
+        "evidence": {
+          "n": 147,
+          "mean": 1304.2312925170068,
+          "p50": 432.0,
+          "p95": 6390.099999999992
+        },
+        "query_plan": {
+          "n": 163,
+          "mean": 4009.0674846625766,
+          "p50": 4323.0,
+          "p95": 10481.7
+        },
+        "rerank": {
+          "n": 163,
+          "mean": 4712.325153374233,
+          "p50": 0.0,
+          "p95": 29302.3
+        },
+        "retrieve": {
+          "n": 163,
+          "mean": 1654.877300613497,
+          "p50": 1430.0,
+          "p95": 2034.7
+        },
+        "summary": {
+          "n": 147,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0
+        }
+      },
+      "total": {
+        "n": 163,
+        "mean": 11593.196319018405,
+        "p50": 6760.0,
+        "p95": 42613.0
+      },
+      "vram_peak_mb": 2034.18115234375
+    },
+    "by_split": {
+      "dev": {
+        "n": 49,
+        "n_error": 0,
+        "n_scored": 49,
+        "answer": {
+          "n_expected_answer": 30,
+          "n_answered": 24,
+          "coverage": 0.8,
+          "contains": 0.7083333333333334,
+          "gold_token_recall": 0.7693452380952381,
+          "alias_match": 0.041666666666666664,
+          "year_match": 0.8333333333333334,
+          "n_year_items": 6,
+          "answer_correct": 0.7083333333333334,
+          "answer_correct_overall": 0.5666666666666667,
+          "by_field": {
+            "artist_name": {
+              "n": 3,
+              "correct": 3,
+              "answer_correct": 1.0
+            },
+            "date_begin": {
+              "n": 1,
+              "correct": 0,
+              "answer_correct": 0.0
+            },
+            "current_location": {
+              "n": 5,
+              "correct": 4,
+              "answer_correct": 0.8
+            },
+            "prev_owner": {
+              "n": 4,
+              "correct": 0,
+              "answer_correct": 0.0
+            },
+            "technique": {
+              "n": 3,
+              "correct": 2,
+              "answer_correct": 0.6666666666666666
+            },
+            "culture": {
+              "n": 3,
+              "correct": 3,
+              "answer_correct": 1.0
+            },
+            "artist_bio.birth": {
+              "n": 5,
+              "correct": 5,
+              "answer_correct": 1.0
+            }
+          }
+        },
+        "citation": {
+          "n_eval": 30,
+          "n_with_citation": 30,
+          "citation_precision": 0.8333333333333334,
+          "citation_precision_macro": 0.8333333333333334,
+          "citation_hit": 0.8333333333333334,
+          "total_cited": 30,
+          "invalid_citation_rate": 0.0,
+          "answers_with_invalid_rate": 0.0,
+          "n_invalid": 0
+        },
+        "abstention": {
+          "n": 49,
+          "abstention_accuracy": 0.5510204081632653,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 6,
+          "fn": 13,
+          "tn": 24,
+          "over_abstain_rate": 0.2,
+          "premise_abstained": 0,
+          "premise_corrected": 3,
+          "premise_accepted": 3,
+          "by_group": {
+            "answerable_content": {
+              "n": 8,
+              "accuracy": 0.25,
+              "abstain_rate": 0.75
+            },
+            "answerable_title": {
+              "n": 19,
+              "accuracy": 1.0,
+              "abstain_rate": 0.0
+            },
+            "noisy_false_premise": {
+              "n": 6,
+              "accuracy": 0.5,
+              "abstain_rate": 0.0
+            },
+            "noisy_near_duplicate": {
+              "n": 3,
+              "accuracy": 0.0,
+              "abstain_rate": 0.0
+            },
+            "noisy_question": {
+              "n": 3,
+              "accuracy": 1.0,
+              "abstain_rate": 0.0
+            },
+            "unanswerable_missing_attr": {
+              "n": 4,
+              "accuracy": 0.0,
+              "abstain_rate": 0.0
+            },
+            "unanswerable_outside": {
+              "n": 6,
+              "accuracy": 0.0,
+              "abstain_rate": 0.0
+            }
+          }
+        },
+        "groundedness": {
+          "mean": null,
+          "n": 0
+        },
+        "performance": {
+          "steps": {
+            "abstain_gate": {
+              "n": 49,
+              "mean": 35.42857142857143,
+              "p50": 31.0,
+              "p95": 62.2
+            },
+            "evidence": {
+              "n": 43,
+              "mean": 1041.4186046511627,
+              "p50": 414.0,
+              "p95": 3608.4999999999973
+            },
+            "query_plan": {
+              "n": 49,
+              "mean": 69.0204081632653,
+              "p50": 62.0,
+              "p95": 124.4
+            },
+            "rerank": {
+              "n": 49,
+              "mean": 3620.6326530612246,
+              "p50": 0.0,
+              "p95": 29605.0
+            },
+            "retrieve": {
+              "n": 49,
+              "mean": 1389.6122448979593,
+              "p50": 1381.0,
+              "p95": 1928.2
+            },
+            "summary": {
+              "n": 43,
+              "mean": 0.0,
+              "p50": 0.0,
+              "p95": 0.0
+            }
+          },
+          "total": {
+            "n": 49,
+            "mean": 6031.102040816327,
+            "p50": 1913.0,
+            "p95": 33460.600000000006
+          },
+          "vram_peak_mb": 2034.18115234375
+        }
+      },
+      "test": {
+        "n": 114,
+        "n_error": 0,
+        "n_scored": 114,
+        "answer": {
+          "n_expected_answer": 68,
+          "n_answered": 63,
+          "coverage": 0.9264705882352942,
+          "contains": 0.6349206349206349,
+          "gold_token_recall": 0.6640652557319223,
+          "alias_match": 0.0,
+          "year_match": 0.625,
+          "n_year_items": 16,
+          "answer_correct": 0.6507936507936508,
+          "answer_correct_overall": 0.6029411764705882,
+          "by_field": {
+            "artist_name": {
+              "n": 11,
+              "correct": 9,
+              "answer_correct": 0.8181818181818182
+            },
+            "date_begin": {
+              "n": 11,
+              "correct": 5,
+              "answer_correct": 0.45454545454545453
+            },
+            "current_location": {
+              "n": 6,
+              "correct": 6,
+              "answer_correct": 1.0
+            },
+            "prev_owner": {
+              "n": 9,
+              "correct": 0,
+              "answer_correct": 0.0
+            },
+            "technique": {
+              "n": 9,
+              "correct": 9,
+              "answer_correct": 1.0
+            },
+            "culture": {
+              "n": 12,
+              "correct": 7,
+              "answer_correct": 0.5833333333333334
+            },
+            "artist_bio.birth": {
+              "n": 5,
+              "correct": 5,
+              "answer_correct": 1.0
+            }
+          }
+        },
+        "citation": {
+          "n_eval": 77,
+          "n_with_citation": 77,
+          "citation_precision": 0.8441558441558441,
+          "citation_precision_macro": 0.8441558441558441,
+          "citation_hit": 0.8441558441558441,
+          "total_cited": 77,
+          "invalid_citation_rate": 0.0,
+          "answers_with_invalid_rate": 0.0,
+          "n_invalid": 0
+        },
+        "abstention": {
+          "n": 114,
+          "abstention_accuracy": 0.6578947368421053,
+          "precision": 0.5,
+          "recall": 0.15625,
+          "f1": 0.23809523809523808,
+          "tp": 5,
+          "fp": 5,
+          "fn": 27,
+          "tn": 63,
+          "over_abstain_rate": 0.07352941176470588,
+          "premise_abstained": 0,
+          "premise_corrected": 7,
+          "premise_accepted": 7,
+          "by_group": {
+            "answerable_content": {
+              "n": 17,
+              "accuracy": 0.8235294117647058,
+              "abstain_rate": 0.17647058823529413
+            },
+            "answerable_title": {
+              "n": 44,
+              "accuracy": 0.9545454545454546,
+              "abstain_rate": 0.045454545454545456
+            },
+            "noisy_false_premise": {
+              "n": 14,
+              "accuracy": 0.5,
+              "abstain_rate": 0.0
+            },
+            "noisy_near_duplicate": {
+              "n": 7,
+              "accuracy": 0.0,
+              "abstain_rate": 0.0
+            },
+            "noisy_question": {
+              "n": 7,
+              "accuracy": 1.0,
+              "abstain_rate": 0.0
+            },
+            "unanswerable_missing_attr": {
+              "n": 11,
+              "accuracy": 0.0,
+              "abstain_rate": 0.0
+            },
+            "unanswerable_outside": {
+              "n": 14,
+              "accuracy": 0.35714285714285715,
+              "abstain_rate": 0.35714285714285715
+            }
+          }
+        },
+        "groundedness": {
+          "mean": null,
+          "n": 0
+        },
+        "performance": {
+          "steps": {
+            "abstain_gate": {
+              "n": 114,
+              "mean": 38.89473684210526,
+              "p50": 35.0,
+              "p95": 64.35
+            },
+            "evidence": {
+              "n": 104,
+              "mean": 1412.8942307692307,
+              "p50": 439.0,
+              "p95": 7662.199999999993
+            },
+            "query_plan": {
+              "n": 114,
+              "mean": 5702.596491228071,
+              "p50": 5222.5,
+              "p95": 11312.4
+            },
+            "rerank": {
+              "n": 114,
+              "mean": 5181.561403508772,
+              "p50": 0.0,
+              "p95": 29227.05
+            },
+            "retrieve": {
+              "n": 114,
+              "mean": 1768.8947368421052,
+              "p50": 1467.0,
+              "p95": 2054.7499999999995
+            },
+            "summary": {
+              "n": 104,
+              "mean": 0.0,
+              "p50": 0.0,
+              "p95": 0.0
+            }
+          },
+          "total": {
+            "n": 114,
+            "mean": 13983.921052631578,
+            "p50": 7860.5,
+            "p95": 44522.049999999996
+          },
+          "vram_peak_mb": 2034.18115234375
+        }
+      }
+    }
+  },
+  "meta": {
+    "exp": "t10_ret_new",
+    "task": "qa",
+    "split": "all",
+    "n": {
+      "qa": 163,
+      "qa_errors": 0
+    },
+    "config_hash": "9a42d8172cc7e6b3",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "retrieval_only",
+    "description": "T10: retrieval-only, CLIP-L + chunk VLM (phạt 0,06) + caption VLM",
+    "run_date": "2026-12-04T18:19:01",
+    "git_commit": "77f04b9"
+  }
+}

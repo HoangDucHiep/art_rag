@@ -210,6 +210,26 @@ def artist_of_artwork(cfg: Config) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
+#: QType mà trọng số mặc định nghiêng về văn bản vì câu hỏi hỏi thuộc tính của một tác phẩm đã biết tên.
+DESCRIBE_FALLBACK_SKIP = {"VISUAL", "CONTENT", "IDENTIFY", "GENERAL", "RELATED", "UPLOAD"}
+
+
+def use_description_weights(
+    cfg: Config, qtype: str, query: str, matched_title: Any, has_image: bool
+) -> bool:
+    """Câu hỏi thuộc tính + mô tả dài + KHÔNG nêu tên tranh = nhận diện tranh theo nội dung (T10).
+
+    Ví dụ "Ai vẽ bức tranh một thiên thần nhỏ kéo vị thần chân dê ...?": tranh phải được tìm
+    bằng nội dung hình ảnh (nhánh CLIP) rồi mới tra họa sĩ, nên dùng trọng số của QType CONTENT.
+    """
+    conf = cfg.get("retrieval.describe_fallback", {}) or {}
+    if not conf.get("enabled") or has_image or matched_title:
+        return False
+    if str(qtype or "").upper() in DESCRIBE_FALLBACK_SKIP:
+        return False
+    return len(str(query or "").split()) >= int(conf.get("min_words", 14) or 14)
+
+
 def use_multilingual_clip(cfg: Config, raw_text: str | None) -> bool:
     """True khi cấu hình chọn text encoder CLIP đa ngôn ngữ và có câu hỏi gốc."""
     encoder = str(cfg.get("query.clip_text_encoder", "translate") or "translate")
@@ -373,10 +393,19 @@ def retrieve(
         timings["clip_error"] = str(exc)
 
     # -- Nhánh B: BGE-M3 ---------------------------------------------------
+    describe_mode = use_description_weights(cfg, qtype, query, matched_title or title_artwork_id, image_path is not None)
+    text_query = query
+    if describe_mode and getattr(plan, "description_vi", ""):
+        text_query = str(plan.description_vi)  # T10: bỏ khung hỏi, chỉ giữ mô tả
     started = time.perf_counter()
     chunk_hits: list[dict[str, Any]] = []
     try:
-        chunk_hits = search_text(cfg, query, n_text, variants=variants)
+        chunk_hits = search_text(cfg, text_query, n_text, variants=variants)
+        penalty = cfg.get("retrieval.field_penalty", None)  # T10.3
+        if penalty:
+            from artrag.pipeline.chunk_rerank import apply_field_penalty  # noqa: PLC0415
+
+            chunk_hits = apply_field_penalty(chunk_hits, dict(penalty))
         if cfg.get("retrieval.chunk_rerank.enabled", False):  # T9.3
             from artrag.pipeline.chunk_rerank import rerank_chunks  # noqa: PLC0415
 
@@ -401,6 +430,8 @@ def retrieve(
     # Có ảnh upload: dùng bộ trọng số riêng `UPLOAD` (nếu config có) để ảnh
     # quyết định top-1, tránh nhánh văn bản kéo lệch (SYSTEM_DESIGN §5.3).
     fuse_qtype = qtype
+    if describe_mode:
+        fuse_qtype = str((cfg.get("retrieval.describe_fallback", {}) or {}).get("weights_as", "CONTENT") or "CONTENT")
     if image_path is not None and "UPLOAD" in weights_from_config(cfg):
         fuse_qtype = "UPLOAD"
     fused: list[FusedCandidate] = fuse_from_config(
@@ -469,6 +500,7 @@ def retrieve(
             "bio_propagation": bio_applied,
             "fused_candidates": len(fused),
             "weights": list(weights_from_config(cfg).get(fuse_qtype, ()) or []),
+            "describe_mode": bool(describe_mode),
         },
     )
 

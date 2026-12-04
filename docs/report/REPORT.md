@@ -48,7 +48,7 @@ Câu hỏi VI / ảnh upload
 - **Truy xuất:** Recall@1/5/10, MRR, Precision@5 trên 175 truy vấn thị giác (test).
 - **End-to-end (114 câu test):** độ đúng đáp án trên câu có đáp án (`answer_correct`) và trên toàn bộ câu (`answer_correct_overall`), coverage, citation precision và hit, groundedness (NLI mDeBERTa), abstention accuracy/precision/recall/F1, tỷ lệ từ chối nhầm, độ trễ p50/p95 từng bước, VRAM peak.
 - **Ba hệ thống bắt buộc:** no-RAG, retrieval-only, RAG đầy đủ; ablation: LLM, VQA, rerank, K, độ dài context, prompt, cổng từ chối, citation repair.
-- **Môi trường chạy:** T1 chạy trên GTX 1650 4 GB; T2 và T3 chạy trên Kaggle T4 (độ trễ trong T5 là của T4).
+- **Môi trường chạy:** độ trễ trong T5 đo trên Kaggle T4.
 
 ## 5. Kết quả
 
@@ -114,6 +114,37 @@ Chỉ hai khác biệt đủ rõ: **citation repair** (bỏ đi thì coverage t�
 
 Độ trễ p50 5,25 s, p95 10,1 s mỗi câu. Phần lớn là sinh câu trả lời (p50 4,2 s); query plan 0,36 s; truy xuất 0,26 s; evidence 0,10 s; cổng từ chối 27 ms. VRAM peak khoảng 5,4 GB cho hệ thống đầy đủ. Độ trễ của các dòng chạy lại bằng cache LLM (như `t2_rag_qwen`, `t3_no_gate`) không phản ánh thời gian sinh thật nên không dùng.
 
+### 5.6 Nâng cấp ba thành phần (T10)
+
+Ba thay đổi được đo riêng trên cùng bộ test, với các cờ mới đều tắt ở cấu hình mặc định.
+
+**(a) LLM lớn qua API.** Thay Qwen2.5 cục bộ bằng Qwen3.8-27B qua Groq (`t2_rag_api`, 114 câu test; bảng T2 báo cả 163 câu nên số hơi khác, ví dụ answer_correct_overall 0,622; số test lấy từ `results/t2_rag_api/metrics.json`): answer_correct 0,515 → 0,632; citation precision 0,764 → 0,984; groundedness 0,494 → 0,706; abstain recall 0,50 → 0,78. Đổi lại over-abstain tăng 0,074 → 0,235: ở nhóm câu hỏi nhận diện tranh theo mô tả, truy xuất không đưa tranh đúng vào bằng chứng nên LLM chặt chẽ hơn từ chối nhiều hơn (tỉ lệ từ chối nhóm này 0,24 → 0,88). Mặt trái: số câu tiền đề sai bị chấp nhận tăng từ 2 lên 5 (trong 14 câu), tức LLM lớn dễ thuận theo tiền đề sai hơn.
+
+**(b) Bộ truy xuất mạnh hơn (CLIP ViT-L/14).** Thay CLIP ViT-B/32 (T1, 175 truy vấn):
+
+| Cấu hình | R@1 | R@5 | R@10 | MRR |
+|---|---:|---:|---:|---:|
+| CLIP-only B/32 (dịch EN) | 0,103 | 0,257 | 0,320 | 0,179 |
+| CLIP-only L/14 | 0,154 | 0,331 | 0,406 | 0,242 |
+| hybrid + BLIP-ITM, B/32 | 0,309 | 0,571 | 0,640 | 0,427 |
+| hybrid + BLIP-ITM, L/14 | 0,343 | 0,623 | 0,669 | 0,466 |
+
+SigLIP chưa thử.
+
+**(c) Caption bằng VLM lớn.** `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` (NVIDIA NIM) mô tả chi tiết 2.208/2.210 tranh; mô tả trở thành chunk `vlm_caption` trong chỉ mục văn bản và là caption trong evidence. Chunk VLM dài và dày từ khoá nên lấn át chunk metadata (text-only R@1 0,337 → 0,274); trừ 0,06 điểm cho trường này (chọn trên dev trong các mức 0/0,03/0,06/0,10, `results/t10_sweep/field_penalty_dev.md`) khắc phục được:
+
+| Cấu hình | R@1 | R@5 | R@10 | MRR |
+|---|---:|---:|---:|---:|
+| text-only (cơ sở) | 0,337 | 0,503 | 0,554 | 0,415 |
+| text-only + chunk VLM, không phạt | 0,274 | 0,480 | 0,554 | 0,373 |
+| text-only + chunk VLM, phạt 0,06 | 0,343 | 0,531 | 0,617 | 0,432 |
+| hybrid + BLIP-ITM + CLIP-L/14 | 0,343 | 0,623 | 0,669 | 0,466 |
+| **hybrid + BLIP-ITM + CLIP-L/14 + chunk VLM (phạt 0,06)** | **0,371** | **0,669** | **0,731** | **0,499** |
+
+So với hybrid+BLIP gốc, R@5 tăng 0,571 → 0,669 và R@10 tăng 0,640 → 0,731.
+
+**Câu hỏi nhận diện theo mô tả.** Đây vẫn là nhóm yếu nhất (17 câu, dạng "Ai vẽ bức tranh <mô tả>?"). Hai biện pháp (dùng trọng số CONTENT khi câu hỏi không nêu tên; cắt khung câu hỏi tiếng Việt trước khi dịch) cùng việc giữ 5 bằng chứng đưa tỉ lệ tranh đúng nằm trong bằng chứng từ 0,18 lên 0,28 (tổng các nhóm có đáp án 0,81 → 0,83; `results/t10_compare/`). Cỡ mẫu nhỏ (một câu = 0,06) nên đây là cải thiện nhỏ, chưa kết luận chắc. Trên 94 câu test chung, cấu hình đầy đủ (`t10_full_api`, 30 câu cuối chưa chạy xong do hết hạn mức token/ngày của API) không tốt hơn `t2_rag_api` ở answer_correct (0,615 so với 0,635) và nhóm mô tả nội dung vẫn bị từ chối nhiều (0,92); các cải thiện truy xuất ở trên chưa chuyển hết sang mức hỏi đáp.
+
 ## 6. Phân tích lỗi
 
 Chi tiết ở `docs/report/error_cases.md` (12 ca thành công, 12 ca thất bại, chấm groundedness 30 mẫu).
@@ -131,14 +162,14 @@ Chi tiết ở `docs/report/error_cases.md` (12 ca thành công, 12 ca thất b�
 - Cổng từ chối yếu (recall 0,38), hiệu chỉnh trên chỉ 49 câu dev.
 - Đo bằng NLI có âm tính giả và dương tính giả đáng kể.
 - BLIP caption/VQA sai ở chi tiết nhỏ; dịch VI→EN có thể làm lệch tên riêng.
-- Độ trễ cao với LLM cục bộ trên GPU nhỏ (GTX 1650 4 GB); số đo T5 là của Kaggle T4.
-- Chưa đo `t2_rag_api` (Groq) trên tập test.
+- Độ trễ cao khi sinh bằng LLM cục bộ; số đo T5 là của Kaggle T4. LLM qua API bị giới hạn token/ngày nên một số lượt chạy phải chia nhiều đợt.
+- Câu hỏi nhận diện tranh theo mô tả nội dung vẫn là điểm yếu (tranh đúng nằm trong bằng chứng ở 28% trong 17 câu).
 
 ## 8. Hướng phát triển
 
 1. Cải thiện truy xuất theo mô tả ảnh: dùng caption BLIP làm văn bản phụ cho nhánh BGE-M3 và mở rộng truy vấn bằng bản dịch.
 2. Thêm luật từ chối dựa trên đối chiếu tên tranh và họa sĩ trong câu hỏi với bằng chứng; kiểm tra tiền đề trước khi sinh.
-3. Lọc chữ Hán trong câu trả lời; cân nhắc LLM lớn hơn qua API.
+3. Lọc chữ Hán trong câu trả lời; thử SigLIP và VLM hỏi đáp thị giác (VQA) tại thời điểm truy vấn.
 4. Hiệu chỉnh hoặc thay NLI (so câu trả lời với trường được hỏi).
 5. Mở rộng bộ đánh giá (thêm câu hỏi, thêm mẫu chấm groundedness) để tăng độ tin cậy.
 6. Điểm cộng đã thử và cho kết quả âm tính: CLIP đa ngôn ngữ (T9.1), cross-encoder rerank chunk (T9.3), kiểm tra mâu thuẫn bằng NLI (T9.2); OCR (T9.6) hữu ích cho ảnh tải lên và chữ ghi trong metadata, yếu trên ảnh kho độ phân giải thấp. Giọng nói nằm ngoài phạm vi.

@@ -1,0 +1,31 @@
+# T10.2: CLIP-only, CLIP ViT-L/14 (so với t1_clip_t1_vi)
+#   uv run python -m artrag.eval.run_eval --exp t10_clip_l
+eval_run:
+  description: "T10.2: CLIP-only, CLIP ViT-L/14 (so với t1_clip_t1_vi)"
+  task: retrieval
+  mode: rag
+  split: test
+  query_field: query_vi
+  rerank: false
+  top_n: 50
+  rerank_n: 20
+query:
+  clip_template: T1
+retrieval:
+  branch_weights:
+    ARTIST: [1, 0]
+    DATE: [1, 0]
+    LOCATION: [1, 0]
+    PROVENANCE: [1, 0]
+    MEDIUM: [1, 0]
+    CULTURE: [1, 0]
+    ARTIST_BIO: [1, 0]
+    VISUAL: [1, 0]
+    CONTENT: [1, 0]
+    RELATED: [1, 0]
+    IDENTIFY: [1, 0]
+    GENERAL: [1, 0]
+    default_meta: [1, 0]
+index:
+  clip_model: clip_l
+  clip_subdir: clip_l

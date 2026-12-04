@@ -389,6 +389,7 @@ class QueryPlan:
     matched_title: str | None = None
     title_score: float = 0.0
     title_boost: float = 0.0
+    description_vi: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Chuyển sang dict để ghi vào trace / JSON."""
@@ -402,6 +403,7 @@ class QueryPlan:
             "matched_title": self.matched_title,
             "title_score": self.title_score,
             "title_boost": self.title_boost,
+            "description_vi": self.description_vi,
         }
 
 
@@ -643,8 +645,16 @@ def build_query_plan(
     lang = detect_language(raw)
     qtype = classify_qtype(raw, rules=rules, has_image=has_image)
 
+    description_vi = ""
+    if lang == LANG_VI and bool(_config_value(cfg, "query.vi_frame_strip", False)):  # T10
+        from artrag.pipeline.frame import strip_vi_frame  # noqa: PLC0415
+
+        stripped_vi = strip_vi_frame(raw)
+        if stripped_vi != raw:
+            description_vi = stripped_vi
+
     if lang == LANG_VI and translator is not None:
-        translated = (translator.vi_to_en(raw) or "").strip() or raw
+        translated = (translator.vi_to_en(description_vi or raw) or "").strip() or (description_vi or raw)
     else:
         translated = raw
 
@@ -678,6 +688,7 @@ def build_query_plan(
         matched_title=matched_title,
         title_score=title_score,
         title_boost=title_boost,
+        description_vi=description_vi,
     )
 
 

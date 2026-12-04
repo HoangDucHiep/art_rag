@@ -1,0 +1,63 @@
+{
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.34285714285714286,
+    "recall_at_5": 0.5314285714285715,
+    "recall_at_10": 0.6171428571428571,
+    "mrr": 0.4319139332617909,
+    "precision_at_5": 0.1062857142857141,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.5714285714285714,
+        "recall_at_5": 0.6857142857142857,
+        "recall_at_10": 0.7714285714285715,
+        "mrr": 0.635311067702372,
+        "precision_at_5": 0.13714285714285718
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.2857142857142857,
+        "recall_at_5": 0.4928571428571429,
+        "recall_at_10": 0.5785714285714286,
+        "mrr": 0.38106464965164555,
+        "precision_at_5": 0.09857142857142845
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.34285714285714286,
+        "recall_at_5": 0.5314285714285715,
+        "recall_at_10": 0.6171428571428571,
+        "mrr": 0.4319139332617909,
+        "precision_at_5": 0.1062857142857141
+      }
+    },
+    "latency_ms": {
+      "p50": 1380.754700046964,
+      "p95": 2085.677279968513,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "t10_text_vlm_pen",
+    "task": "retrieval",
+    "split": "test",
+    "n": {
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "fdca9cf12f7029b7",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T10.3: text-only + chunk VLM, phạt 0,06",
+    "run_date": "2026-12-04T17:30:36",
+    "git_commit": "77f04b9"
+  }
+}

@@ -1,0 +1,24 @@
+# T10 (1+2+3): RAG đầy đủ - LLM lớn qua API (Groq), CLIP ViT-L/14, chunk + caption mô tả bằng VLM
+#   uv run python -m artrag.eval.run_eval --exp t10_full_api --groundedness
+eval_run:
+  description: "T10: full RAG - LLM Groq, CLIP-L, mô tả VLM (chunk + evidence)"
+  task: qa
+  mode: rag
+  split: all
+  query_field: query_vi
+  rerank: true
+  top_n: 50
+  rerank_n: 20
+llm:
+  backend: groq
+  model: qwen/qwen3.8-27b
+  fallback: null
+query:
+  translator: llm
+index:
+  clip_model: clip_l
+  clip_subdir: clip_l
+  text_subdir: text_vlm
+  chunks_file: chunks_vlm.parquet
+evidence:
+  caption_source: vlm

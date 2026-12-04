@@ -431,6 +431,15 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 
 ---
 
+## M10. Nâng cấp ba thành phần (LLM lớn, truy xuất mạnh, VLM caption)
+- [x] T10.1 LLM lớn qua API (Groq Qwen3.8-27B): exp `t2_rag_api`. Test 114 câu: answer_correct 0,515 -> 0,632, citation precision 0,764 -> 0,984, groundedness 0,494 -> 0,706, abstain recall 0,50 -> 0,78; đổi lại over-abstain 0,074 -> 0,235 (nhóm mô tả nội dung bị từ chối nhiều vì truy xuất không tìm ra tranh).
+- [x] T10.2 CLIP ViT-L/14 (`clip_l`): exp `t10_clip_l`, `t10_hybrid_clip_l`, `t10_hybrid_clip_l_blip`. SigLIP không thử.
+- [x] T10.3 Caption VLM (NIM Nemotron Omni) -> chunk `vlm_caption` + evidence + phạt điểm trường: `index/vlm_captions.py`, `pipeline/chunk_rerank.py::apply_field_penalty`. Tốt nhất hybrid+BLIP+CLIP-L+VLM (phạt 0,06): R@1 0,371, R@5 0,669, R@10 0,731, MRR 0,499 (cơ sở 0,309 / 0,571 / 0,640 / 0,427). Exp `t10_text_vlm*`, `t10_hybrid_vlm*`.
+- [x] T10.4 Câu hỏi nhận diện theo mô tả: `describe_fallback`, cắt khung câu hỏi (`pipeline/frame.py`), top_k=5. Gold trong bằng chứng (nhóm mô tả nội dung, 17 câu): 0,18 -> 0,28; tổng 0,81 -> 0,83. Cải thiện nhỏ, mẫu nhỏ (1 câu = 0,06). Exp `t10_ret_*`, `t10_full_api`.
+- Verify: `uv run pytest -q`; công cụ `eval/compare_qa.py`, `eval/evidence_recall.py`.
+
+---
+
 ## Mốc thời gian
 | Tuần | Task | Mốc kiểm tra |
 |---|---|---|

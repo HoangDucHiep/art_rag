@@ -1,0 +1,19 @@
+# T10: retrieval-only, CLIP-L + chunk VLM + bỏ khung câu hỏi tiếng Việt trước khi dịch
+#   uv run python -m artrag.eval.run_eval --exp t10_ret_frame
+eval_run:
+  description: "T10: retrieval-only, CLIP-L + chunk VLM + bỏ khung câu hỏi tiếng Việt trước khi dịch"
+  task: qa
+  mode: retrieval_only
+  split: all
+index:
+  clip_model: clip_l
+  clip_subdir: clip_l
+  text_subdir: text_vlm
+  chunks_file: chunks_vlm.parquet
+evidence:
+  caption_source: vlm
+retrieval:
+  field_penalty: {vlm_caption: 0.06}
+  describe_fallback: {enabled: true, min_words: 14, weights_as: CONTENT}
+query:
+  vi_frame_strip: true

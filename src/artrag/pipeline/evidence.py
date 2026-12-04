@@ -245,6 +245,12 @@ def _caption_lookup(cfg: Config) -> dict[str, str]:
     """Đọc caption từ các parquet ``cache/captions-*.parquet`` (§5.6)."""
     import pandas as pd  # noqa: PLC0415
 
+    if str(_cfg_get(cfg, "evidence.caption_source", "blip") or "blip") == "vlm":  # T10.3
+        vlm_path = config_paths(cfg).kb / "vlm_captions.parquet"
+        if vlm_path.exists():
+            frame = pd.read_parquet(vlm_path, columns=["artwork_id", "caption"])
+            return {str(a): str(c).strip() for a, c in zip(frame["artwork_id"], frame["caption"]) if str(c).strip()}
+
     cache_dir = config_paths(cfg).cache
     try:
         from artrag.index.captions import (  # noqa: PLC0415
@@ -286,6 +292,13 @@ def _caption_lookup(cfg: Config) -> dict[str, str]:
 
 def _online_caption(cfg: Config, image_path: Path) -> str:
     """Sinh caption online khi parquet thiếu (bước tùy chọn, §3.2)."""
+    if str(_cfg_get(cfg, "evidence.caption_source", "blip") or "blip") == "vlm":  # T10.3
+        try:
+            from artrag.index.vlm_captions import VLMClient  # noqa: PLC0415
+
+            return VLMClient(cfg).caption(Path(image_path))
+        except Exception:  # noqa: BLE001 - lùi về BLIP
+            pass
     from artrag.models import loaders  # noqa: PLC0415,F401
     from artrag.models.inference import caption as generate_caption  # noqa: PLC0415
     from artrag.registry import create_registry  # noqa: PLC0415
@@ -352,7 +365,7 @@ def _chunks_for_artworks(cfg: Config, artwork_ids: Sequence[str]) -> dict[str, l
     """Đọc chunk của các tác phẩm từ KB (chỉ các cột cần thiết)."""
     import pandas as pd  # noqa: PLC0415
 
-    kb_path = config_paths(cfg).kb / "chunks.parquet"
+    kb_path = config_paths(cfg).kb / str(_cfg_get(cfg, "index.chunks_file", "chunks.parquet") or "chunks.parquet")
     if not kb_path.exists() or not artwork_ids:
         return {}
     frame = pd.read_parquet(

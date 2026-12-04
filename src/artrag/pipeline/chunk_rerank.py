@@ -46,6 +46,28 @@ def blend_chunk_scores(
     return head
 
 
+def apply_field_penalty(
+    hits: Sequence[Mapping[str, Any]], penalty: Mapping[str, float] | None
+) -> list[dict[str, Any]]:
+    """Trừ điểm cosine của chunk theo loại (`field`), sắp lại và đánh lại `rank` (T10.3).
+
+    Dùng để hạ trọng số chunk mô tả VLM vốn nghe giống nhau giữa nhiều tranh.
+    ``penalty`` rỗng -> trả bản sao không đổi.
+    """
+    out = [dict(h) for h in hits]
+    if not penalty:
+        return out
+    for item in out:
+        cut = float(penalty.get(str(item.get("field") or ""), 0.0) or 0.0)
+        if cut:
+            item["score_before_penalty"] = float(item.get("score") or 0.0)
+            item["score"] = float(item.get("score") or 0.0) - cut
+    out.sort(key=lambda h: (-float(h.get("score") or 0.0), int(h.get("rank") or 0)))
+    for rank, item in enumerate(out, start=1):
+        item["rank"] = rank
+    return out
+
+
 def rerank_chunks(cfg: Any, query: str, hits: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Áp cross-encoder lên `hits` nếu `retrieval.chunk_rerank.enabled`; không thì trả nguyên."""
     conf = cfg.get("retrieval.chunk_rerank", {}) or {}

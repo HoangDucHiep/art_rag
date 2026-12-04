@@ -1,0 +1,63 @@
+{
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.32571428571428573,
+    "recall_at_5": 0.6457142857142857,
+    "recall_at_10": 0.6971428571428572,
+    "mrr": 0.46182162912902297,
+    "precision_at_5": 0.12914285714285687,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.3142857142857143,
+        "recall_at_5": 0.6571428571428571,
+        "recall_at_10": 0.7142857142857143,
+        "mrr": 0.46776452888847847,
+        "precision_at_5": 0.13142857142857148
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.32857142857142857,
+        "recall_at_5": 0.6428571428571429,
+        "recall_at_10": 0.6928571428571428,
+        "mrr": 0.46033590418915926,
+        "precision_at_5": 0.12857142857142834
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.32571428571428573,
+        "recall_at_5": 0.6457142857142857,
+        "recall_at_10": 0.6971428571428572,
+        "mrr": 0.46182162912902297,
+        "precision_at_5": 0.12914285714285687
+      }
+    },
+    "latency_ms": {
+      "p50": 11495.659200008959,
+      "p95": 12305.426639964571,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "t10_hybrid_vlm_clip_l_blip",
+    "task": "retrieval",
+    "split": "test",
+    "n": {
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "52fe1050f4784f4b",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T10.2+T10.3: hybrid + BLIP-ITM, CLIP-L + chunk mô tả VLM",
+    "run_date": "2026-12-04T17:15:01",
+    "git_commit": "77f04b9"
+  }
+}

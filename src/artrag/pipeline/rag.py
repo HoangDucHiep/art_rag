@@ -253,6 +253,10 @@ def _resolve_image(image: Any) -> tuple[Path | None, Path | None]:
         return None, None
 
 
+class _HasCaption(Exception):
+    """Tín hiệu nội bộ: đã có caption VLM cho ảnh tải lên."""
+
+
 def _upload_evidence(
     cfg: Config,
     image_path: Path,
@@ -278,7 +282,16 @@ def _upload_evidence(
         image_path=str(image_path),
     )
 
+    if str(_cfg_get(cfg, "evidence.caption_source", "blip") or "blip") == "vlm":  # T10.3
+        try:
+            from artrag.index.vlm_captions import VLMClient  # noqa: PLC0415
+
+            item.caption = VLMClient(cfg).caption(Path(image_path))
+        except Exception:  # noqa: BLE001 - lùi về BLIP bên dưới
+            item.caption = None
     try:
+        if item.caption:
+            raise _HasCaption  # đã có caption VLM, bỏ qua BLIP
         from PIL import Image  # noqa: PLC0415
 
         from artrag.models import loaders  # noqa: PLC0415,F401 - đăng ký loader
@@ -290,6 +303,8 @@ def _upload_evidence(
         )
         with Image.open(image_path) as image:
             item.caption = str(generate_caption(handle, image.convert("RGB"))).strip()
+    except _HasCaption:
+        pass
     except Exception:  # noqa: BLE001 - caption là bước tùy chọn
         item.caption = None
 

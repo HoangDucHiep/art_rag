@@ -1,0 +1,29 @@
+# T10.3: text-only + chunk mô tả VLM (so với t1_text_only)
+#   uv run python -m artrag.eval.run_eval --exp t10_text_vlm
+eval_run:
+  description: "T10.3: text-only + chunk mô tả VLM (so với t1_text_only)"
+  task: retrieval
+  mode: rag
+  split: test
+  query_field: query_vi
+  rerank: false
+  top_n: 50
+  rerank_n: 20
+retrieval:
+  branch_weights:
+    ARTIST: [0, 1]
+    DATE: [0, 1]
+    LOCATION: [0, 1]
+    PROVENANCE: [0, 1]
+    MEDIUM: [0, 1]
+    CULTURE: [0, 1]
+    ARTIST_BIO: [0, 1]
+    VISUAL: [0, 1]
+    CONTENT: [0, 1]
+    RELATED: [0, 1]
+    IDENTIFY: [0, 1]
+    GENERAL: [0, 1]
+    default_meta: [0, 1]
+index:
+  text_subdir: text_vlm
+  chunks_file: chunks_vlm.parquet

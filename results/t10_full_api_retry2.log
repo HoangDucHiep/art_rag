@@ -1,0 +1,58 @@
+[25/163] ans-0025 ok 33387 ms
+[27/163] ans-0027 ok 2886 ms
+[32/163] ans-0032 ok 2232 ms
+[34/163] ans-0034 ok 2598 ms
+[35/163] ans-0035 error 2224 ms
+[37/163] ans-0037 error 2396 ms
+[42/163] ans-0042 ok 2286 ms
+[44/163] ans-0044 error 2060 ms
+[46/163] ans-0046 error 2822 ms
+[48/163] ans-0048 ok 3021 ms
+[52/163] ans-0052 error 2172 ms
+[53/163] ans-0053 error 2096 ms
+[54/163] ans-0054 error 2006 ms
+[57/163] ans-0057 ok 2620 ms
+[62/163] ans-0062 error 2500 ms
+[63/163] ans-0063 error 2235 ms
+[65/163] cnt-0002 error 2274 ms
+[66/163] cnt-0003 error 2302 ms
+[71/163] cnt-0008 ok 4087 ms
+[72/163] cnt-0009 error 3023 ms
+[75/163] cnt-0012 error 2575 ms
+[76/163] cnt-0013 error 3449 ms
+[84/163] cnt-0021 error 3142 ms
+[85/163] cnt-0022 ok 2257 ms
+[88/163] cnt-0025 error 2137 ms
+[92/163] out-0004 error 2328 ms
+[93/163] out-0005 error 2183 ms
+[96/163] out-0008 error 2003 ms
+[97/163] out-0009 error 2618 ms
+[98/163] out-0010 ok 2543 ms
+[100/163] out-0012 error 2315 ms
+[104/163] out-0016 error 2081 ms
+[105/163] out-0017 error 2274 ms
+[107/163] out-0019 error 2799 ms
+[108/163] out-0020 error 2334 ms
+[155/163] noi-0002 error 2227 ms
+[156/163] noi-0003 error 2103 ms
+[159/163] noi-0006 error 2053 ms
+[160/163] noi-0007 error 3137 ms
+[161/163] noi-0008 error 2239 ms
+QA: {'total': 163, 'skipped': 123, 'ran': 40, 'errors': 30}
+groundedness ans-0025
+groundedness ans-0027
+groundedness ans-0032
+groundedness ans-0034
+groundedness ans-0042
+groundedness ans-0048
+groundedness ans-0057
+Đã ghi D:\University\RAG\art_rag\results\t10_full_api\metrics.json
+{
+  "qa": {
+    "n": 163,
+    "n_error": 30,
+    "answer_correct": 0.8392857142857143,
+    "coverage": 0.7272727272727273,
+    "abstention_f1": 0.6265060240963856
+  }
+}

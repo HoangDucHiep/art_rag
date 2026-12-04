@@ -118,6 +118,8 @@ query:
   # Bộ dịch VI -> EN cho nhánh CLIP / BLIP-ITM: `vinai` (model seq2seq, mặc định)
   # | `llm` (dùng backend LLM đã cấu hình) | `none` (không dịch).
   translator: vinai
+  # T10: cắt khung câu hỏi tiếng Việt ("Ai vẽ bức tranh ...?") trước khi dịch (tắt mặc định)
+  vi_frame_strip: false
   clip_template: T1
   # Text encoder cho nhánh CLIP: `translate` (dịch VI->EN rồi CLIP gốc, mặc định)
   # | `multilingual` (T9.1: clip-ViT-B-32-multilingual-v1, câu hỏi gốc, dùng lại index ảnh).
@@ -141,6 +143,10 @@ retrieval:
   fuse: minmax
   rrf_k: 60
   bio_propagation: 0.8
+  # T10: câu hỏi thuộc tính + mô tả dài + không nêu tên tranh -> trọng số của QType `weights_as` (tắt mặc định)
+  describe_fallback: {enabled: false, min_words: 14, weights_as: CONTENT}
+  # T10: trừ điểm theo trường chunk trước khi fuse, ví dụ {vlm_caption: 0.06} (null = tắt)
+  field_penalty: null
   # T9.3: cross-encoder xếp lại chunk (tắt mặc định; bật bằng experiment)
   chunk_rerank: {enabled: false, top_m: 30, weight: 0.7, batch_size: 8}
   branch_weights:
@@ -165,6 +171,7 @@ rerank:
 
 evidence:
   top_k: 3
+  caption_source: blip   # T10: `vlm` = caption từ VLM lớn (data/kb/vlm_captions.parquet)
   max_snippets: 2
   vqa: true
   vqa_low_conf: 0.3
@@ -180,6 +187,17 @@ abstain:
   tau_img: 0.85
   delta: 0.05
   force_on_no_citation: true
+
+# T10.3: VLM lớn (NIM) mô tả tranh chi tiết -> chunk `vlm_caption` + caption evidence.
+vlm:
+  base_url: https://integrate.api.nvidia.com/v1
+  model: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
+  api_key_envs: [NVIDIA_API_KEY, SECOND_NVIDIA_API_KEY]
+  rpm_limit: 30
+  workers: 4
+  max_tokens: 700
+  temperature: 0.2
+  max_side: 768
 
 # T9.6: OCR chữ trên ảnh (RapidOCR). enabled=false: tắt dùng OCR trong pipeline.
 ocr: {enabled: false, regions: [full], upscale: 2.0, min_conf: 0.6, min_chars: 3, match_score: 92}

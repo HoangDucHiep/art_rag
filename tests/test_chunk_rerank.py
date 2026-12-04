@@ -25,3 +25,15 @@ def test_only_scored_prefix_is_kept_and_input_unmutated():
 def test_constant_scores_do_not_crash():
     out = blend_chunk_scores(_hits(), [1.0] * 4, weight=0.7)
     assert len(out) == 4 and all(0.0 <= h["score"] <= 1.0 for h in out)
+
+
+def test_field_penalty_demotes_and_reranks():
+    from artrag.pipeline.chunk_rerank import apply_field_penalty
+
+    hits = [
+        {"chunk_id": "a", "field": "vlm_caption", "score": 0.60, "rank": 1},
+        {"chunk_id": "b", "field": "description", "score": 0.57, "rank": 2},
+    ]
+    out = apply_field_penalty(hits, {"vlm_caption": 0.05})
+    assert [h["chunk_id"] for h in out] == ["b", "a"] and [h["rank"] for h in out] == [1, 2]
+    assert hits[0]["score"] == 0.60 and apply_field_penalty(hits, {}) == hits

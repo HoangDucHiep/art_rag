@@ -1,0 +1,19 @@
+# T10.2+T10.3: hybrid + BLIP-ITM, CLIP-L + chunk VLM phạt 0,06
+#   uv run python -m artrag.eval.run_eval --exp t10_hybrid_vlm_pen_clip_l_blip
+eval_run:
+  description: "T10.2+T10.3: hybrid + BLIP-ITM, CLIP-L + chunk VLM phạt 0,06"
+  task: retrieval
+  mode: rag
+  split: test
+  query_field: query_vi
+  rerank: true
+  top_n: 50
+  rerank_n: 20
+retrieval:
+  fuse: minmax
+  field_penalty: {vlm_caption: 0.06}
+index:
+  clip_model: clip_l
+  clip_subdir: clip_l
+  text_subdir: text_vlm
+  chunks_file: chunks_vlm.parquet

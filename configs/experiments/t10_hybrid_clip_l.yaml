@@ -1,0 +1,16 @@
+# T10.2: hybrid minmax, CLIP ViT-L/14 (so với t1_hybrid_minmax)
+#   uv run python -m artrag.eval.run_eval --exp t10_hybrid_clip_l
+eval_run:
+  description: "T10.2: hybrid minmax, CLIP ViT-L/14 (so với t1_hybrid_minmax)"
+  task: retrieval
+  mode: rag
+  split: test
+  query_field: query_vi
+  rerank: false
+  top_n: 50
+  rerank_n: 20
+retrieval:
+  fuse: minmax
+index:
+  clip_model: clip_l
+  clip_subdir: clip_l

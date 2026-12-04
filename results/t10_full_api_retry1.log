@@ -1,0 +1,94 @@
+[10/163] ans-0010 ok 30026 ms
+[12/163] ans-0012 ok 1902 ms
+[13/163] ans-0013 ok 2559 ms
+[15/163] ans-0015 ok 1881 ms
+[16/163] ans-0016 ok 2888 ms
+[18/163] ans-0018 ok 1733 ms
+[19/163] ans-0019 ok 2277 ms
+[21/163] ans-0021 ok 1937 ms
+[23/163] ans-0023 ok 3335 ms
+[25/163] ans-0025 error 2086 ms
+[27/163] ans-0027 error 2053 ms
+[28/163] ans-0028 ok 2277 ms
+[30/163] ans-0030 ok 2544 ms
+[32/163] ans-0032 error 2512 ms
+[34/163] ans-0034 error 2113 ms
+[35/163] ans-0035 error 1969 ms
+[37/163] ans-0037 error 2064 ms
+[38/163] ans-0038 ok 2437 ms
+[39/163] ans-0039 ok 2895 ms
+[42/163] ans-0042 error 2167 ms
+[44/163] ans-0044 error 1962 ms
+[46/163] ans-0046 error 2814 ms
+[48/163] ans-0048 error 2101 ms
+[49/163] ans-0049 ok 2940 ms
+[50/163] ans-0050 ok 2439 ms
+[52/163] ans-0052 error 2516 ms
+[53/163] ans-0053 error 2440 ms
+[54/163] ans-0054 error 1965 ms
+[57/163] ans-0057 error 2248 ms
+[58/163] ans-0058 ok 2928 ms
+[59/163] ans-0059 ok 2443 ms
+[62/163] ans-0062 error 1920 ms
+[63/163] ans-0063 error 1972 ms
+[65/163] cnt-0002 error 3194 ms
+[66/163] cnt-0003 error 3174 ms
+[69/163] cnt-0006 ok 2412 ms
+[70/163] cnt-0007 ok 3274 ms
+[71/163] cnt-0008 error 3675 ms
+[72/163] cnt-0009 error 3019 ms
+[75/163] cnt-0012 error 2011 ms
+[76/163] cnt-0013 error 2606 ms
+[77/163] cnt-0014 ok 3010 ms
+[83/163] cnt-0020 ok 2814 ms
+[84/163] cnt-0021 error 2245 ms
+[85/163] cnt-0022 error 2966 ms
+[88/163] cnt-0025 error 2409 ms
+[89/163] out-0001 ok 2251 ms
+[91/163] out-0003 ok 2843 ms
+[92/163] out-0004 error 2534 ms
+[93/163] out-0005 error 1973 ms
+[96/163] out-0008 error 2001 ms
+[97/163] out-0009 error 2079 ms
+[98/163] out-0010 error 2713 ms
+[99/163] out-0011 ok 2447 ms
+[100/163] out-0012 error 2005 ms
+[104/163] out-0016 error 2072 ms
+[105/163] out-0017 error 1967 ms
+[107/163] out-0019 error 3524 ms
+[108/163] out-0020 error 2249 ms
+[152/163] sim-0009 ok 2381 ms
+[155/163] noi-0002 error 2359 ms
+[156/163] noi-0003 error 2482 ms
+[159/163] noi-0006 error 2363 ms
+[160/163] noi-0007 error 2149 ms
+[161/163] noi-0008 error 2044 ms
+QA: {'total': 163, 'skipped': 98, 'ran': 65, 'errors': 40}
+groundedness ans-0010
+groundedness ans-0012
+groundedness ans-0013
+groundedness ans-0015
+groundedness ans-0016
+groundedness ans-0018
+groundedness ans-0019
+groundedness ans-0021
+groundedness ans-0023
+groundedness ans-0028
+groundedness ans-0030
+groundedness ans-0038
+groundedness ans-0039
+groundedness ans-0049
+groundedness ans-0050
+groundedness ans-0058
+groundedness ans-0059
+groundedness sim-0009
+Đã ghi D:\University\RAG\art_rag\results\t10_full_api\metrics.json
+{
+  "qa": {
+    "n": 163,
+    "n_error": 40,
+    "answer_correct": 0.8367346938775511,
+    "coverage": 0.7205882352941176,
+    "abstention_f1": 0.6329113924050633
+  }
+}

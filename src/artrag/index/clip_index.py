@@ -54,7 +54,8 @@ DEFAULT_TOP_K = 5
 
 def index_dir(cfg: Config) -> Path:
     """Thư mục chứa index CLIP (``data/index/clip/``)."""
-    return paths(cfg).index / CLIP_INDEX_SUBDIR
+    sub = str(cfg.get("index.clip_subdir", "") or "") or CLIP_INDEX_SUBDIR
+    return paths(cfg).index / sub
 
 
 def _cfg_get(cfg: Config, key: str, default: Any) -> Any:

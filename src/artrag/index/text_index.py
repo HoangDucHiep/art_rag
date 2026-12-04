@@ -60,12 +60,14 @@ MAX_SNIPPET_CHARS = 120
 
 def index_dir(cfg: Config) -> Path:
     """Thư mục chứa index văn bản (``data/index/text/``)."""
-    return paths(cfg).index / TEXT_INDEX_SUBDIR
+    sub = str(cfg.get("index.text_subdir", "") or "") or TEXT_INDEX_SUBDIR
+    return paths(cfg).index / sub
 
 
 def chunks_path(cfg: Config, variants: bool = False) -> Path:
     """Đường dẫn tới file parquet chứa các chunk (baseline hoặc variants)."""
-    filename = "chunks_variants.parquet" if variants else "chunks.parquet"
+    override = str(cfg.get("index.chunks_file", "") or "")
+    filename = override or ("chunks_variants.parquet" if variants else "chunks.parquet")
     return paths(cfg).kb / filename
 
 

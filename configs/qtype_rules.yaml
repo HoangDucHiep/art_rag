@@ -233,3 +233,14 @@ strip_patterns:
   - "where does it come from"
   - "on display"
   - "currently displayed"
+
+# T10: cụm khung câu hỏi tiếng Việt cần bỏ để lấy phần MÔ TẢ tranh (regex, không phân biệt hoa thường,
+# giữ nguyên dấu). Chỉ dùng khi bật `query.vi_frame_strip`.
+vi_frame_patterns:
+  leading:
+    - '^\s*trước khi (?:về|đến) bảo tàng,?\s*'
+    - '^\s*(?:ai|họa sĩ nào)\s+(?:đã\s+)?(?:vẽ|sáng tác)\s+'
+    - '^\s*(?:bức\s+)?tranh\s+'
+  trailing:
+    - '[\s,]*(?:thuộc nền văn hóa nào|thuộc về ai|thuộc sở hữu của ai|được vẽ bằng chất liệu gì|được vẽ bằng gì|được vẽ (?:vào )?năm nào|đang (?:được )?trưng bày ở (?:phòng nào|đâu)|do ai (?:vẽ|sáng tác)|của ai|ở đâu)\s*\??\s*$'
+    - '[\s,]*(?:ai\s+(?:là\s+)?(?:vẽ|tác giả|họa sĩ))\s*\??\s*$'

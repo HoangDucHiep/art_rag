@@ -1,0 +1,9 @@
+# T10: retrieval-only, chỉ mục gốc + trọng số mô tả cho câu hỏi không nêu tên tranh
+#   uv run python -m artrag.eval.run_eval --exp t10_ret_old_desc
+eval_run:
+  description: "T10: retrieval-only, chỉ mục gốc + trọng số mô tả cho câu hỏi không nêu tên tranh"
+  task: qa
+  mode: retrieval_only
+  split: all
+retrieval:
+  describe_fallback: {enabled: true, min_words: 14, weights_as: CONTENT}

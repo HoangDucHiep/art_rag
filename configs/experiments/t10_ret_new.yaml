@@ -1,0 +1,16 @@
+# T10: retrieval-only, CLIP-L + chunk VLM (phạt 0,06) + caption VLM
+#   uv run python -m artrag.eval.run_eval --exp t10_ret_new
+eval_run:
+  description: "T10: retrieval-only, CLIP-L + chunk VLM (phạt 0,06) + caption VLM"
+  task: qa
+  mode: retrieval_only
+  split: all
+index:
+  clip_model: clip_l
+  clip_subdir: clip_l
+  text_subdir: text_vlm
+  chunks_file: chunks_vlm.parquet
+evidence:
+  caption_source: vlm
+retrieval:
+  field_penalty: {vlm_caption: 0.06}
