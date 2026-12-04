@@ -29,3 +29,4 @@ qwen3b:      {task: causal_lm,  hf_id: Qwen/Qwen2.5-3B-Instruct, dtype: fp16, qu
 qwen1_5b:    {task: causal_lm,  hf_id: Qwen/Qwen2.5-1.5B-Instruct, dtype: fp16, est_vram_mb: 3300, devices: [cuda, cpu]}
 flan_t5:     {task: seq2seq,    hf_id: google/flan-t5-base,                 dtype: fp32, est_vram_mb: 1000, devices: [cuda, cpu]}
 nli:         {task: nli,        hf_id: MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7, dtype: fp16, est_vram_mb: 550, devices: [cuda, cpu]}
+reranker:    {task: cross_encoder, hf_id: BAAI/bge-reranker-v2-m3,          dtype: fp16, est_vram_mb: 1300, devices: [cuda, cpu]}

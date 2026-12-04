@@ -15,4 +15,6 @@
 | t1_hybrid_rrf | T1: hybrid CLIP + BGE-M3, hợp nhất RRF | test | 175 | 0.223 | 0.406 | 0.531 | 0.319 | 0.081 | 1040.125 |
 | t1_text_only | T1: chỉ nhánh BGE-M3 (text-only) | test | 175 | 0.337 | 0.503 | 0.554 | 0.415 | 0.101 | 875.658 |
 | t9_clip_multi | T9.1: CLIP-only, CLIP đa ngôn ngữ, truy vấn VI | test | 175 | 0.080 | 0.166 | 0.223 | 0.127 | 0.033 | 973.500 |
+| t9_hybrid_ce_blip | T9.3: hybrid + cross-encoder chunk + BLIP-ITM | test | 175 | 0.291 | 0.554 | 0.634 | 0.413 | 0.111 | 20474.695 |
 | t9_hybrid_multi_blip | T9.1: hybrid + BLIP-ITM, CLIP đa ngôn ngữ | test | 175 | 0.337 | 0.566 | 0.629 | 0.438 | 0.113 | 12817.483 |
+| t9_text_ce | T9.3: text-only + cross-encoder chunk | test | 175 | 0.309 | 0.463 | 0.520 | 0.385 | 0.093 | 11200.481 |

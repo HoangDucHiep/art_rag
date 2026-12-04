@@ -1,0 +1,63 @@
+{
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.2914285714285714,
+    "recall_at_5": 0.5542857142857143,
+    "recall_at_10": 0.6342857142857142,
+    "mrr": 0.41262395339150465,
+    "precision_at_5": 0.11085714285714264,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.37142857142857144,
+        "recall_at_5": 0.6857142857142857,
+        "recall_at_10": 0.8,
+        "mrr": 0.5232679738562092,
+        "precision_at_5": 0.13714285714285718
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.2714285714285714,
+        "recall_at_5": 0.5214285714285715,
+        "recall_at_10": 0.5928571428571429,
+        "mrr": 0.38496294827532845,
+        "precision_at_5": 0.10428571428571415
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.2914285714285714,
+        "recall_at_5": 0.5542857142857143,
+        "recall_at_10": 0.6342857142857142,
+        "mrr": 0.41262395339150465,
+        "precision_at_5": 0.11085714285714264
+      }
+    },
+    "latency_ms": {
+      "p50": 20474.6945000079,
+      "p95": 40120.9036499844,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "t9_hybrid_ce_blip",
+    "task": "retrieval",
+    "split": "test",
+    "n": {
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "66d74b054a5bbf8a",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T9.3: hybrid + cross-encoder chunk + BLIP-ITM",
+    "run_date": "2026-12-04T10:19:04",
+    "git_commit": "45e9bcb"
+  }
+}

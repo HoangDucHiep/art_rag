@@ -1,0 +1,27 @@
+# T9.3: chỉ nhánh BGE-M3 + cross-encoder chunk (so với t1_text_only)
+#   uv run python -m artrag.eval.run_eval --exp t9_text_ce
+eval_run:
+  description: "T9.3: text-only + cross-encoder chunk"
+  task: retrieval
+  mode: rag
+  split: test
+  query_field: query_vi
+  rerank: false
+  top_n: 50
+  rerank_n: 20
+retrieval:
+  chunk_rerank: {enabled: true, top_m: 30, weight: 0.7}
+  branch_weights:
+    ARTIST: [0, 1]
+    DATE: [0, 1]
+    LOCATION: [0, 1]
+    PROVENANCE: [0, 1]
+    MEDIUM: [0, 1]
+    CULTURE: [0, 1]
+    ARTIST_BIO: [0, 1]
+    VISUAL: [0, 1]
+    CONTENT: [0, 1]
+    RELATED: [0, 1]
+    IDENTIFY: [0, 1]
+    GENERAL: [0, 1]
+    default_meta: [0, 1]

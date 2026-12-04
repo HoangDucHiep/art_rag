@@ -44,6 +44,7 @@ dependencies = [
     "bitsandbytes>=0.45",
     "gradio>=6.17.3",
     "matplotlib>=3.11.2",
+    "rapidocr-onnxruntime>=1.4.4",
 ]
 
 [dependency-groups]

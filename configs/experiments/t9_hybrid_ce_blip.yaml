@@ -1,0 +1,14 @@
+# T9.3: hybrid + cross-encoder xếp lại chunk + BLIP-ITM rerank
+#   uv run python -m artrag.eval.run_eval --exp t9_hybrid_ce_blip
+eval_run:
+  description: "T9.3: hybrid + cross-encoder chunk + BLIP-ITM"
+  task: retrieval
+  mode: rag
+  split: test
+  query_field: query_vi
+  rerank: true
+  top_n: 50
+  rerank_n: 20
+retrieval:
+  fuse: minmax
+  chunk_rerank: {enabled: true, top_m: 30, weight: 0.7}

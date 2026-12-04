@@ -1,0 +1,17 @@
+{
+ "n_images": 2210,
+ "n_with_ocr_text": 158,
+ "pct_with_ocr_text": 0.0715,
+ "n_ocr_cjk": 112,
+ "n_cjk_culture_works": 389,
+ "n_metadata_inscription": 1004,
+ "n_metadata_inscription_cjk": 225,
+ "n_gold_for_recall": 1004,
+ "ocr_recall_vs_metadata_at80": 0.012,
+ "cjk_gold_works": 225,
+ "cjk_gold_works_ocr_read_cjk": 52,
+ "cjk_gold_works_ocr_char_hit": 20,
+ "cjk_char_precision": 0.254,
+ "cjk_char_recall": 0.016,
+ "mean_conf_when_text": 0.74
+}

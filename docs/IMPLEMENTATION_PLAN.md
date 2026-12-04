@@ -423,9 +423,10 @@ Quy ước lệnh: mọi lệnh chạy từ gốc repo bằng `uv run …`; Pyth
 ## M9. Điểm cộng (chỉ khi M0–M7 xong) (§10.2)
 - [x] T9.1 CLIP multilingual text encoder (dùng lại index ảnh) + ablation so với dịch máy.
   - Xong 2026-12-04, kết quả âm tính (test 175 truy vấn): CLIP-only R@5 0,166 (dịch máy 0,211); hybrid+BLIP R@5 0,566 (0,571). Giữ mặc định `translate`. Exp: `t9_clip_multi`, `t9_hybrid_multi_blip`.
-- [ ] ~~T9.2 Kiểm tra mâu thuẫn bằng NLI (luật R6).~~ Không làm (2026-12-03): chỉ 2/14 câu tiền đề sai bị chấp nhận, lợi ích quá nhỏ; ghi vào hướng phát triển.
-- [ ] T9.3 Cross-encoder `bge-reranker-v2-m3` cho chunk.
+- [x] T9.2 Kiểm tra mâu thuẫn bằng NLI (luật R6). Xong 2026-12-04, kết quả âm tính (phát lại lên dự đoán `base`): tau 0,8 bắt 2 câu (đều là từ chối thừa), tau 0,5 làm answer_correct 0,515 -> 0,441, tiền đề sai bị chấp nhận vẫn 2. Mặc định tắt. Files: `pipeline/contradiction.py`, `eval/contradiction_eval.py`, `configs/experiments/t9_contradiction.yaml`.
+- [x] T9.3 Cross-encoder `bge-reranker-v2-m3` cho chunk. Xong 2026-12-04, kết quả âm tính (test 175): hybrid+BLIP R@5 0,554 (cơ sở 0,571), text-only R@5 0,463 (0,503), độ trễ tăng mạnh. Mặc định tắt. Exp: `t9_hybrid_ce_blip`, `t9_text_ce`. Files: `pipeline/chunk_rerank.py`.
 - [ ] ~~T9.4 Giọng nói (PhoWhisper + MMS-TTS).~~ Bỏ theo yêu cầu (2026-12-03).
+- [x] T9.6 OCR chữ trên tranh (RapidOCR) + chữ ghi/inscriptions của CMA vào evidence; OCR ảnh tải lên -> khớp tên tranh. Xong 2026-12-04 (số liệu ở SYSTEM_DESIGN §10.2 mục 6; `results/t9_ocr/`). Files: `ocr/`, `data/build_ocr.py`, `eval/ocr_eval.py`.
 - [ ] T9.5 Thí nghiệm decoding caption (T6 của §8.3).
 
 ---

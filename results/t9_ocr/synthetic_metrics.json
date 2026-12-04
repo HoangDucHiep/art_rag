@@ -1,0 +1,10 @@
+{
+ "n_placard": 30,
+ "placard_text_read_rate": 1.0,
+ "placard_title_top1_acc": 0.7,
+ "plain_false_match_rate": 0.0,
+ "cjk_synthetic_n": 20,
+ "cjk_char_acc": 0.912,
+ "cjk_exact_string_rate": 0.7,
+ "cjk_font_found": true
+}

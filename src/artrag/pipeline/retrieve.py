@@ -377,6 +377,10 @@ def retrieve(
     chunk_hits: list[dict[str, Any]] = []
     try:
         chunk_hits = search_text(cfg, query, n_text, variants=variants)
+        if cfg.get("retrieval.chunk_rerank.enabled", False):  # T9.3
+            from artrag.pipeline.chunk_rerank import rerank_chunks  # noqa: PLC0415
+
+            chunk_hits = rerank_chunks(cfg, str(getattr(plan, "raw", "") or query), chunk_hits)
         timings["text"] = time.perf_counter() - started
     except Exception as exc:  # noqa: BLE001 - nhánh B thất -> vẫn chạy nhánh A
         timings["text"] = time.perf_counter() - started

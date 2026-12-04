@@ -505,6 +505,12 @@ def build_evidence(
         snippets = select_snippets(
             chunk_map.get(artwork_id, []), chunk_score_map, qtype, max_snippets
         )
+        if bool(_cfg_get(cfg, "evidence.inscription", True)):  # T9.6
+            from artrag.ocr.kb import inscription_snippet  # noqa: PLC0415
+
+            extra = inscription_snippet(cfg, artwork_id, query)
+            if extra:
+                snippets.append(extra)
 
         caption = caption_map.get(artwork_id)
         if not caption and image_path.exists():

@@ -1,0 +1,63 @@
+{
+  "retrieval": {
+    "n": 175,
+    "recall_at_1": 0.30857142857142855,
+    "recall_at_5": 0.46285714285714286,
+    "recall_at_10": 0.52,
+    "mrr": 0.3851037070709999,
+    "precision_at_5": 0.09257142857142843,
+    "n_error": 0,
+    "by_source": {
+      "known_item": {
+        "n": 35,
+        "recall_at_1": 0.7142857142857143,
+        "recall_at_5": 0.7428571428571429,
+        "recall_at_10": 0.8,
+        "mrr": 0.7366222271645209,
+        "precision_at_5": 0.14857142857142863
+      },
+      "visual_rewrite": {
+        "n": 140,
+        "recall_at_1": 0.20714285714285716,
+        "recall_at_5": 0.39285714285714285,
+        "recall_at_10": 0.45,
+        "mrr": 0.29722407704761955,
+        "precision_at_5": 0.07857142857142851
+      }
+    },
+    "by_split": {
+      "test": {
+        "n": 175,
+        "recall_at_1": 0.30857142857142855,
+        "recall_at_5": 0.46285714285714286,
+        "recall_at_10": 0.52,
+        "mrr": 0.3851037070709999,
+        "precision_at_5": 0.09257142857142843
+      }
+    },
+    "latency_ms": {
+      "p50": 11200.4807999474,
+      "p95": 22109.395189984938,
+      "n": 175
+    }
+  },
+  "meta": {
+    "exp": "t9_text_ce",
+    "task": "retrieval",
+    "split": "test",
+    "n": {
+      "retrieval": 175,
+      "retrieval_errors": 0
+    },
+    "config_hash": "0a54a0f416c04c4a",
+    "profile": "local",
+    "llm": {
+      "backend": "hf_local",
+      "model": "qwen3b"
+    },
+    "mode": "rag",
+    "description": "T9.3: text-only + cross-encoder chunk",
+    "run_date": "2026-12-04T10:56:31",
+    "git_commit": "45e9bcb"
+  }
+}

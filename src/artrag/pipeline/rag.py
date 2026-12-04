@@ -53,7 +53,7 @@ from artrag.pipeline.baselines import (
     summarize_top1,
     top1_label,
 )
-from artrag.pipeline.citations import check_citations
+from artrag.pipeline.citations import check_citations, parse_citations
 from artrag.pipeline.context import build_context
 from artrag.pipeline.evidence import (
     EvidenceItem,
@@ -293,6 +293,16 @@ def _upload_evidence(
     except Exception:  # noqa: BLE001 - caption là bước tùy chọn
         item.caption = None
 
+    if bool(_cfg_get(cfg, "ocr.enabled", False)):  # T9.6: chữ đọc được trên ảnh tải lên
+        from artrag.ocr.kb import ocr_text_of_image  # noqa: PLC0415
+
+        ocr_text = ocr_text_of_image(cfg, image_path)
+        if ocr_text:
+            item.snippets.append({
+                "chunk_id": "upload#ocr#0", "field": "ocr", "score": 1.0, "source_url": "",
+                "text": f"Chữ đọc được trên ảnh tải lên (OCR, có thể sai): {ocr_text}",
+            })
+
     vqa_enabled = bool(_cfg_get(cfg, "evidence.vqa", True))
     if not vqa_enabled:
         return item
@@ -531,6 +541,15 @@ class RAGPipeline:
     ) -> list[Any]:
         """Bước 2 — truy xuất lai (§5.3). Dùng chung cho `rag` và `retrieval_only`."""
         retrieve_fn = self._component("retrieve", retrieve)
+        extra: dict[str, Any] = {}
+        if image_path is not None and bool(_cfg_get(cfg, "ocr.enabled", False)):
+            # T9.6: chữ trên ảnh tải lên (nhãn/biển tên) khớp tên tranh trong kho -> boost.
+            from artrag.ocr.kb import identify_by_ocr  # noqa: PLC0415
+
+            ident = identify_by_ocr(cfg, image_path)
+            trace.abstain["ocr"] = {"text": ident["text"], "artwork_id": ident["artwork_id"], "score": ident["score"]}
+            if ident["artwork_id"]:
+                extra["title_artwork_id"] = ident["artwork_id"]
         with trace.step("retrieve") as step:
             retrieved = retrieve_fn(
                 cfg,
@@ -538,6 +557,7 @@ class RAGPipeline:
                 image_path=image_path,
                 plan=plan,
                 translator=translator,
+                **extra,
             )
             step.set_info(candidates=len(getattr(retrieved, "items", []) or []))
         return list(getattr(retrieved, "items", []) or [])
@@ -802,6 +822,33 @@ class RAGPipeline:
         response.citations = list(getattr(checked, "citations", []) or [])
         response.abstained = bool(getattr(checked, "abstained", False))
         response.abstain_reason = str(getattr(checked, "reason", "") or "") or None
+
+        # -- 9b. Luật R6 CONTRADICTION (T9.2, mặc định tắt) -----------------
+        if not response.abstained and bool(_cfg_get(cfg, "contradiction.enabled", False)):
+            from artrag.pipeline.contradiction import (  # noqa: PLC0415
+                REASON_CONTRADICTION,
+                check_contradictions,
+                make_contra_fn,
+            )
+
+            with trace.step("contradiction", required=False) as step:
+                contra = check_contradictions(
+                    response.answer,
+                    [item.to_dict() for item in evidence_items],
+                    self._component("contra_fn", make_contra_fn(cfg)),
+                    tau=_as_float(_cfg_get(cfg, "contradiction.tau", 0.8), 0.8),
+                    mode=str(_cfg_get(cfg, "contradiction.mode", "drop") or "drop"),
+                )
+                step.set_info(flagged=len(contra.flagged))
+            trace.abstain["contradiction"] = contra.to_trace()
+            if contra.abstained:
+                response.answer = STANDARD_DECLINE_VI
+                response.citations = []
+                response.abstained = True
+                response.abstain_reason = REASON_CONTRADICTION
+            elif contra.flagged and contra.text:
+                response.answer = contra.text
+                response.citations = sorted(set(parse_citations(contra.text)))
         response.latency_ms = self._latency_ms(trace)
         return response
 

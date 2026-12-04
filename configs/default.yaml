@@ -141,6 +141,8 @@ retrieval:
   fuse: minmax
   rrf_k: 60
   bio_propagation: 0.8
+  # T9.3: cross-encoder xếp lại chunk (tắt mặc định; bật bằng experiment)
+  chunk_rerank: {enabled: false, top_m: 30, weight: 0.7, batch_size: 8}
   branch_weights:
     VISUAL: [0.6, 0.4]
     CONTENT: [0.6, 0.4]
@@ -178,6 +180,12 @@ abstain:
   tau_img: 0.85
   delta: 0.05
   force_on_no_citation: true
+
+# T9.6: OCR chữ trên ảnh (RapidOCR). enabled=false: tắt dùng OCR trong pipeline.
+ocr: {enabled: false, regions: [full], upscale: 2.0, min_conf: 0.6, min_chars: 3, match_score: 92}
+
+# T9.2: luật R6 CONTRADICTION — NLI giữa câu trả lời và bằng chứng được trích (tắt mặc định).
+contradiction: {enabled: false, tau: 0.8, mode: drop}
 
 # Hậu kiểm citation (SYSTEM_DESIGN §5.9, ghi chú 2026-12-03).
 citations:

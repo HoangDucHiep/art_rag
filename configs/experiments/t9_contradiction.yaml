@@ -1,0 +1,8 @@
+# T9.2: base + luật R6 CONTRADICTION (NLI bắt câu mâu thuẫn bằng chứng)
+#   uv run python -m artrag.eval.run_eval --exp t9_contradiction
+eval_run:
+  description: "T9.2: base + R6 CONTRADICTION (phát lại bộ lọc lên dự đoán của base: artrag.eval.contradiction_eval)"
+  task: qa
+  mode: rag
+  split: all
+contradiction: {enabled: true, tau: 0.8, mode: drop}

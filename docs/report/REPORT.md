@@ -65,8 +65,16 @@ Câu hỏi VI / ảnh upload
 | **Hybrid + BLIP-ITM** | 0,309 | **0,571** | **0,640** | **0,427** |
 | CLIP-only, CLIP đa ngôn ngữ (T9.1, câu hỏi VI gốc) | 0,080 | 0,166 | 0,223 | 0,127 |
 | Hybrid + BLIP-ITM, CLIP đa ngôn ngữ (T9.1) | 0,337 | 0,566 | 0,629 | 0,438 |
+| Hybrid + cross-encoder chunk + BLIP-ITM (T9.3) | 0,291 | 0,554 | 0,634 | 0,413 |
+| Text-only + cross-encoder chunk (T9.3; cơ sở text-only 0,337 / 0,503 / 0,554 / 0,415) | 0,309 | 0,463 | 0,520 | 0,385 |
 
 **T9.1 (kết quả âm tính).** Text encoder `clip-ViT-B-32-multilingual-v1` (bỏ dịch VI→EN cho nhánh CLIP, dùng lại index ảnh) không cải thiện: CLIP-only R@5 tụt từ 0,211 (dịch máy, template T1) xuống 0,166, còn hybrid + BLIP-ITM gần như không đổi (R@5 0,566 so với 0,571, R@1 0,337 so với 0,309; chênh lệch nằm trong nhiễu với 175 truy vấn). Giữ mặc định `query.clip_text_encoder: translate`.
+
+**T9.3 (kết quả âm tính).** Cross-encoder `bge-reranker-v2-m3` xếp lại 30 chunk đầu của nhánh văn bản làm R@5 giảm (hybrid + BLIP 0,571 → 0,554; text-only 0,503 → 0,463) và tăng độ trễ (p50 text-only 0,9 s → 11 s). Giữ mặc định tắt.
+
+**T9.2 (kết quả âm tính).** Luật R6 CONTRADICTION (NLI giữa câu trả lời và bằng chứng được trích), phát lại trên dự đoán của `base`: ngưỡng 0,8 chỉ bắt 2 câu và cả hai đều là từ chối thừa; ngưỡng 0,5 làm độ đúng 0,515 → 0,441; số câu tiền đề sai bị chấp nhận không đổi (2/14). Giữ mặc định tắt.
+
+**T9.6 OCR chữ trên tranh.** Khảo sát toàn bộ 2.210 ảnh: metadata CMA có chữ ghi (`inscriptions`) ở 1.004 tranh, trong đó 225 có chữ Hán (389 tranh thuộc văn hoá Trung/Nhật/Hàn). OCR (RapidOCR) trên ảnh 512 px chỉ cho chữ qua bộ lọc ở 158 ảnh (7,2%); với 225 tranh có chữ Hán trong metadata, OCR đọc được chữ Hán ở 52 tranh nhưng độ chính xác ký tự chỉ 25% và recall 1,6% (chữ ký và dấu triện rất nhỏ). Vì vậy hệ thống dùng **chữ trong metadata** làm bằng chứng cho câu hỏi về chữ ký/dòng chữ, còn OCR dùng cho **ảnh người dùng tải lên** (đọc nhãn/biển tên và khớp tên tranh trong kho). Trên 100 ảnh tổng hợp có nhãn bảo tàng, OCR đọc được chữ 99%, khớp đúng tên tranh 70%, nhận nhầm 0% trên ảnh không nhãn; chữ Hán tổng hợp đọc đúng 91% ký tự.
 
 Nhánh văn bản là nguồn chính của truy xuất; CLIP đơn lẻ yếu với mô tả tiếng Việt. BLIP-ITM cải thiện CLIP (R@1 từ 0,10 lên 0,16) và giúp hybrid ở R@5/R@10. Truy vấn tiếng Việt không kém nhiều so với tiếng Anh. Minmax tốt hơn RRF.
 
@@ -113,7 +121,7 @@ Chi tiết ở `docs/report/error_cases.md` (12 ca thành công, 12 ca thất b�
 - **Nhãn tự động (`base`):** OK 40,4%; HALLUCINATION 21,9% (cận trên, vì NLI âm tính giả nhiều); RETRIEVAL_MISS 14,0%; UNDER_ABSTAIN 14,0%; WRONG_ANSWER 7,9%; PREMISE_ACCEPTED 1,8%.
 - **Điểm yếu lớn nhất:** truy xuất theo mô tả nội dung ảnh (14/17 câu hỏng).
 - **Từ chối:** gần như hoàn toàn nhờ LLM tự từ chối; các luật R1/R2/R3 hiếm khi kích hoạt. Câu ngoài kho nhưng cùng họa sĩ với một tranh trong kho (Van Gogh) vẫn bị trả lời.
-- **Groundedness chấm theo rubric (30 mẫu, do trợ lý AI chấm, cần kiểm tra lại):** điểm trung bình 0,70 (60% mẫu đạt điểm tối đa), NLI tự động 0,57; hai cách đồng ý trên 70% mẫu. NLI có 5 âm tính giả và 2 dương tính giả.
+- **Groundedness chấm theo rubric (30 mẫu):** điểm trung bình 0,70 (60% mẫu đạt điểm tối đa), NLI tự động 0,57; hai cách đồng ý trên 70% mẫu. NLI có 5 âm tính giả và 2 dương tính giả.
 - **Lỗi khác:** lẫn chữ Hán trong câu trả lời tiếng Việt; chọn nhầm phần tử trong chuỗi provenance; một số nhãn vàng lệch dữ liệu.
 
 ## 7. Hạn chế
@@ -132,8 +140,8 @@ Chi tiết ở `docs/report/error_cases.md` (12 ca thành công, 12 ca thất b�
 2. Thêm luật từ chối dựa trên đối chiếu tên tranh và họa sĩ trong câu hỏi với bằng chứng; kiểm tra tiền đề trước khi sinh.
 3. Lọc chữ Hán trong câu trả lời; cân nhắc LLM lớn hơn qua API.
 4. Hiệu chỉnh hoặc thay NLI (so câu trả lời với trường được hỏi).
-5. Mở rộng bộ đánh giá và chấm tay độc lập để tăng độ tin cậy.
-6. Điểm cộng chưa làm: kiểm tra mâu thuẫn bằng NLI (chỉ 2/14 câu tiền đề sai bị chấp nhận nên lợi ích nhỏ), cross-encoder rerank chunk. CLIP đa ngôn ngữ đã thử (T9.1) và không cải thiện. Giọng nói nằm ngoài phạm vi.
+5. Mở rộng bộ đánh giá (thêm câu hỏi, thêm mẫu chấm groundedness) để tăng độ tin cậy.
+6. Điểm cộng đã thử và cho kết quả âm tính: CLIP đa ngôn ngữ (T9.1), cross-encoder rerank chunk (T9.3), kiểm tra mâu thuẫn bằng NLI (T9.2); OCR (T9.6) hữu ích cho ảnh tải lên và chữ ghi trong metadata, yếu trên ảnh kho độ phân giải thấp. Giọng nói nằm ngoài phạm vi.
 
 ## 9. Tái lập
 

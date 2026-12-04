@@ -322,6 +322,31 @@ def nli_probs(handle: ModelHandle, premise: str, hypothesis: str) -> dict[str, f
     return result
 
 
+def cross_encoder_scores(
+    handle: ModelHandle,
+    query: str,
+    passages: list[str],
+    batch_size: int = 8,
+    max_length: int = 512,
+) -> list[float]:
+    """Logit liên quan của từng (query, passage); cao hơn = liên quan hơn (T9.3)."""
+    _require(handle, "cross_encoder_scores", "cross_encoder")
+    import torch  # noqa: PLC0415
+
+    scores: list[float] = []
+    for start in range(0, len(passages), max(1, batch_size)):
+        batch = passages[start : start + max(1, batch_size)]
+        with torch.no_grad():
+            inputs = handle.processor(
+                [query] * len(batch), batch, return_tensors="pt", padding=True,
+                truncation="only_second", max_length=max_length,
+            )
+            inputs = {k: v.to(handle.device) for k, v in inputs.items()}
+            logits = handle.model(**inputs).logits.reshape(len(batch), -1)[:, 0]
+        scores.extend(float(x) for x in logits.float().cpu())
+    return scores
+
+
 def generate_text(handle: ModelHandle, prompt: str, **gen: Any) -> str:
     """Sinh văn bản tự do bằng model causal LM (Qwen).
 

@@ -270,6 +270,21 @@ def load_nli(spec: ModelSpec, device: str, dtype: str) -> tuple[Any, Any]:
     )
 
 
+@register_loader("cross_encoder")
+def load_cross_encoder(spec: ModelSpec, device: str, dtype: str) -> tuple[Any, Any]:
+    """Cross-encoder xếp hạng lại (query, passage) -> 1 logit (T9.3, bge-reranker-v2-m3)."""
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer  # noqa: PLC0415
+
+    return _load_hf(
+        spec,
+        device,
+        dtype,
+        AutoModelForSequenceClassification,
+        processor_cls=AutoTokenizer,
+        model_kwargs={"trust_remote_code": False},
+    )
+
+
 # ---------------------------------------------------------------------------
 # LLM chạy local (causal LM)
 # ---------------------------------------------------------------------------
