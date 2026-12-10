@@ -130,36 +130,38 @@ Sau hiệu chỉnh, chép các ngưỡng được in ra vào `configs/default.ya
 
 ## Notebook nộp bài (Kaggle / Colab)
 
-Notebook `notebooks/final_end_to_end.ipynb` chạy từ đầu đến cuối (31 ô): kiểm tra kho, thống kê, demo pipeline, truy xuất ảnh, caption/VQA, đánh giá trực tiếp 10 mẫu, bảng và biểu đồ kết quả, phân tích lỗi, Gradio. Notebook chỉ gọi package `artrag`. Tự nhận môi trường (Kaggle, Colab hoặc local) và chọn profile tương ứng. Cả hai nền tảng đều cần **artefact** (`artifacts.zip`, tạo bằng `python -m artrag.tools.artifacts pack`, không nằm trong repo).
+Notebook `notebooks/final_end_to_end.ipynb` chạy từ đầu đến cuối (31 ô): kiểm tra kho, thống kê, demo pipeline, truy xuất ảnh, caption/VQA, đánh giá trực tiếp 10 mẫu, bảng và biểu đồ kết quả, phân tích lỗi, Gradio. Notebook chỉ gọi package `artrag`, tự nhận môi trường (Kaggle, Colab hoặc local) và chọn profile tương ứng.
 
-### Kaggle
-
-1. Tạo **Dataset** mới, tải lên `artifacts.zip` (hoặc thư mục đã giải nén có `manifest.json`, `kb/`, `images/`, `index/`).
-2. Tạo Notebook mới: **File → Import Notebook** và chọn `notebooks/final_end_to_end.ipynb` (hoặc dán link GitHub của repo).
-3. Cột bên phải: **Accelerator = GPU T4 x2** (hoặc P100), **Internet = On** (cần xác minh số điện thoại; để clone repo và tải model từ Hugging Face).
-4. **Add Input** → chọn Dataset ở bước 1. Notebook tự tìm `artifacts.zip` hoặc thư mục `manifest.json` dưới `/kaggle/input` và giải nén vào `data/`.
-5. (Tuỳ chọn) dùng LLM qua API: **Add-ons → Secrets**, thêm `GROQ_API_KEY`; trong ô cấu hình đặt `USE_API_LLM = True`. Không in khoá ra màn hình.
-6. **Run All** (hoặc **Save Version → Save & Run All**). Ô cuối mở Gradio, đường dẫn công khai dạng `*.gradio.live` in ngay dưới ô.
+**Không cần tải sẵn dữ liệu.** Ô cài đặt gọi `artrag.tools.bootstrap`:
+- **Lần chạy đầu:** tải dữ liệu CMA, dựng KB kèm tiểu sử Wikipedia, tải ảnh, dựng chỉ mục ảnh (CLIP) và văn bản (BGE-M3), sinh caption (BLIP), rồi lưu tất cả thành một file cache (khoảng 25–40 phút trên GPU T4; con số ước lượng).
+- **Các lần chạy sau:** đọc lại file cache (vài giây), không dựng lại. Mỗi bước dựng bỏ qua phần đã có nên chạy tiếp được sau khi mất kết nối.
 
 ### Google Colab
 
-1. Tải `artifacts.zip` lên Google Drive tại `MyDrive/art_rag/artifacts.zip` (hoặc đặt `ARTIFACTS_URL` ở ô cấu hình).
-2. Mở notebook từ GitHub: **File → Open notebook → GitHub**, dán `https://github.com/HoangDucHiep/art_rag`, chọn `notebooks/final_end_to_end.ipynb`.
-3. **Runtime → Change runtime type → T4 GPU**.
-4. (Tuỳ chọn) API LLM: biểu tượng chìa khoá (**Secrets**) → thêm `GROQ_API_KEY`, bật quyền truy cập notebook; đặt `USE_API_LLM = True`.
-5. **Runtime → Run all**; cho phép gắn Google Drive khi được hỏi.
+1. Mở notebook từ GitHub: **File → Open notebook → GitHub**, dán `https://github.com/HoangDucHiep/art_rag`, chọn `notebooks/final_end_to_end.ipynb`.
+2. **Runtime → Change runtime type → T4 GPU**.
+3. (Tuỳ chọn) API LLM: biểu tượng chìa khoá (**Secrets**) → thêm `GROQ_API_KEY`, bật quyền truy cập notebook; đặt `USE_API_LLM = True`.
+4. **Runtime → Run all**; cho phép gắn Google Drive khi được hỏi. File cache được lưu tại `MyDrive/art_rag/cache_pack.zip`; lần chạy sau (kể cả phiên Colab mới) đọc lại file này.
+
+### Kaggle
+
+1. Tạo Notebook mới: **File → Import Notebook** và chọn `notebooks/final_end_to_end.ipynb` (hoặc dán link GitHub của repo).
+2. Cột bên phải: **Accelerator = GPU T4 x2** (hoặc P100), **Internet = On** (cần xác minh số điện thoại).
+3. (Tuỳ chọn) LLM qua API: **Add-ons → Secrets**, thêm `GROQ_API_KEY`; đặt `USE_API_LLM = True`.
+4. **Run All**. Cache nằm trong `/kaggle/working/cache_pack.zip` (giữ lại khi **Save Version**).
 
 ### Các biến ở ô cấu hình
 
 | Biến | Ý nghĩa |
 |---|---|
 | `USE_API_LLM` | `True`: dùng profile `api` (LLM qua Groq) thay Qwen2.5 cục bộ |
-| `ARTIFACTS_SOURCE`, `ARTIFACTS_PATH`, `ARTIFACTS_URL` | Nơi lấy `artifacts.zip` (Drive hoặc link tải) |
+| `CACHE_PACK` | Đường dẫn file cache (Colab: Drive; Kaggle: `/kaggle/working`). Có file thì đọc, chưa có thì dựng rồi lưu |
+| `BUILD_LIMIT` | `None`: dựng đầy đủ; số nguyên (ví dụ 50): chạy thử nhanh với ít tranh |
 | `RUN_LIVE_EVAL_LIMIT` | Số mẫu của lượt đánh giá chạy trực tiếp (mặc định 10) |
 | `RUN_FULL_MATRIX` | `True`: chạy lại toàn bộ ma trận thí nghiệm (rất lâu) |
 | `REGENERATE_TABLES` | `True`: tổng hợp lại bảng và biểu đồ trong `results/` |
 
-Ghi chú: artefact đóng gói hiện chứa chỉ mục cơ sở (CLIP ViT-B/32, BGE-M3, caption BLIP). Các nâng cấp T10 (CLIP ViT-L/14, caption VLM) cần dựng lại chỉ mục cục bộ (`python -m artrag.index.vlm_captions`, xem `configs/experiments/t10_*.yaml`) và cần khoá `NVIDIA_API_KEY`; mặc định bị tắt nên notebook chạy được mà không cần chúng.
+Ghi chú: cache do notebook dựng chứa chỉ mục cơ sở (CLIP ViT-B/32, BGE-M3, caption BLIP). Các nâng cấp T10 (CLIP ViT-L/14, caption VLM) cần dựng lại chỉ mục cục bộ (`python -m artrag.index.vlm_captions`, xem `configs/experiments/t10_*.yaml`) và cần khoá `NVIDIA_API_KEY`; mặc định bị tắt nên notebook chạy được mà không cần chúng.
 
 ## Kiểm thử
 
