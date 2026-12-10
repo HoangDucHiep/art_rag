@@ -130,7 +130,12 @@ Sau hiệu chỉnh, chép các ngưỡng được in ra vào `configs/default.ya
 
 ## Notebook nộp bài (Kaggle / Colab)
 
-Notebook `notebooks/final_end_to_end.ipynb` chạy từ đầu đến cuối (31 ô): kiểm tra kho, thống kê, demo pipeline, truy xuất ảnh, caption/VQA, đánh giá trực tiếp 10 mẫu, bảng và biểu đồ kết quả, phân tích lỗi, Gradio. Notebook chỉ gọi package `artrag`, tự nhận môi trường (Kaggle, Colab hoặc local) và chọn profile tương ứng.
+Có hai notebook nộp bài, cùng nội dung 31 ô và khác nhau ở cách lấy dữ liệu:
+
+- `notebooks/final_end_to_end.ipynb`: lấy dữ liệu từ gói `artifacts.zip` dựng sẵn (Colab: đặt trên Google Drive; Kaggle: Add Input một Dataset). Đây là bản đi kèm báo cáo.
+- `notebooks/final_end_to_end_cache.ipynb`: **không cần tải sẵn dữ liệu**, lần đầu tự dựng rồi lưu cache (mô tả bên dưới).
+
+Các hướng dẫn Colab/Kaggle và bảng biến ở dưới áp dụng cho `final_end_to_end_cache.ipynb`. Mỗi notebook chạy từ đầu đến cuối (31 ô): kiểm tra kho, thống kê, demo pipeline, truy xuất ảnh, caption/VQA, đánh giá trực tiếp 10 mẫu, bảng và biểu đồ kết quả, phân tích lỗi, Gradio. Cả hai chỉ gọi package `artrag`, tự nhận môi trường (Kaggle, Colab hoặc local) và chọn profile tương ứng.
 
 **Không cần tải sẵn dữ liệu.** Ô cài đặt gọi `artrag.tools.bootstrap`:
 - **Lần chạy đầu:** tải dữ liệu CMA, dựng KB kèm tiểu sử Wikipedia, tải ảnh, dựng chỉ mục ảnh (CLIP) và văn bản (BGE-M3), sinh caption (BLIP), rồi lưu tất cả thành một file cache (khoảng 25–40 phút trên GPU T4; con số ước lượng).
@@ -138,14 +143,14 @@ Notebook `notebooks/final_end_to_end.ipynb` chạy từ đầu đến cuối (31
 
 ### Google Colab
 
-1. Mở notebook từ GitHub: **File → Open notebook → GitHub**, dán `https://github.com/HoangDucHiep/art_rag`, chọn `notebooks/final_end_to_end.ipynb`.
+1. Mở notebook từ GitHub: **File → Open notebook → GitHub**, dán `https://github.com/HoangDucHiep/art_rag`, chọn `notebooks/final_end_to_end_cache.ipynb`.
 2. **Runtime → Change runtime type → T4 GPU**.
 3. (Tuỳ chọn) API LLM: biểu tượng chìa khoá (**Secrets**) → thêm `GROQ_API_KEY`, bật quyền truy cập notebook; đặt `USE_API_LLM = True`.
 4. **Runtime → Run all**; cho phép gắn Google Drive khi được hỏi. File cache được lưu tại `MyDrive/art_rag/cache_pack.zip`; lần chạy sau (kể cả phiên Colab mới) đọc lại file này.
 
 ### Kaggle
 
-1. Tạo Notebook mới: **File → Import Notebook** và chọn `notebooks/final_end_to_end.ipynb` (hoặc dán link GitHub của repo).
+1. Tạo Notebook mới: **File → Import Notebook** và chọn `notebooks/final_end_to_end_cache.ipynb` (hoặc dán link GitHub của repo).
 2. Cột bên phải: **Accelerator = GPU T4 x2** (hoặc P100), **Internet = On** (cần xác minh số điện thoại).
 3. (Tuỳ chọn) LLM qua API: **Add-ons → Secrets**, thêm `GROQ_API_KEY`; đặt `USE_API_LLM = True`.
 4. **Run All**. Cache nằm trong `/kaggle/working/cache_pack.zip` (giữ lại khi **Save Version**).
