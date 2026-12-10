@@ -520,7 +520,10 @@ def build_app(
 
 
 def _closest_preset(presets: Mapping[str, Sequence[float]], cfg: Any) -> str:
-    """Preset gần nhất với `rerank.w_clip` hiện tại trong config."""
+    """Preset mặc định của demo: `app.default_weight_preset` nếu hợp lệ, không thì gần nhất với `rerank.w_clip`."""
+    chosen = _cfg_get(cfg, "app.default_weight_preset", None)
+    if chosen in presets:
+        return str(chosen)
     w = float(_cfg_get(cfg, "rerank.w_clip", 0.5))
     return min(presets, key=lambda name: abs(float(presets[name][0]) - w))
 

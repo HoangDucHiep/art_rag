@@ -338,3 +338,13 @@ def test_startup_loads_no_model_and_system_endpoint():
 def test_cli_args():
     args = app.build_arg_parser().parse_args(["--queue-size", "3", "--share", "--profile", "colab"])
     assert (args.queue_size, args.share, args.profile) == (3, True, "colab")
+
+
+def test_default_preset_follows_config_then_falls_back() -> None:
+    from artrag.app.gradio_app import DEFAULT_WEIGHT_PRESETS, _closest_preset
+
+    presets = dict(DEFAULT_WEIGHT_PRESETS)
+    cfg = Config({"app": {"default_weight_preset": "CLIP/BLIP 0.7/0.3"}, "rerank": {"w_clip": 0.5}})
+    assert _closest_preset(presets, cfg) == "CLIP/BLIP 0.7/0.3"
+    assert _closest_preset(presets, Config({"rerank": {"w_clip": 0.5}})) == "CLIP/BLIP 0.5/0.5"
+    assert _closest_preset(presets, Config({"app": {"default_weight_preset": "không có"}, "rerank": {"w_clip": 0.3}})) == "CLIP/BLIP 0.3/0.7"

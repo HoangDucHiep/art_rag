@@ -169,6 +169,11 @@ rerank:
   w_blip: 0.5
   batch_size: 8
 
+# Demo Gradio: preset trọng số rerank mặc định = giá trị tốt nhất khi quét w_blip trên tập dev (w_blip = 0,3);
+# pipeline và các thí nghiệm vẫn dùng `rerank.w_clip/w_blip` ở trên (0,5/0,5) để kết quả đã báo cáo tái lập được.
+app:
+  default_weight_preset: "CLIP/BLIP 0.7/0.3"
+
 evidence:
   top_k: 3
   caption_source: blip   # T10: `vlm` = caption từ VLM lớn (data/kb/vlm_captions.parquet)
