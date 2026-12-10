@@ -134,6 +134,7 @@ Có hai notebook nộp bài, cùng nội dung 31 ô và khác nhau ở cách l�
 
 - `notebooks/final_end_to_end.ipynb`: lấy dữ liệu từ gói `artifacts.zip` dựng sẵn (Colab: đặt trên Google Drive; Kaggle: Add Input một Dataset). Đây là bản đi kèm báo cáo.
 - `notebooks/final_end_to_end_cache.ipynb`: **không cần tải sẵn dữ liệu**, lần đầu tự dựng rồi lưu cache (mô tả bên dưới).
+- `notebooks/final_end_to_end_standalone.ipynb`: **độc lập hoàn toàn**, không import `artrag`, không cần clone repo; tự tải dữ liệu CMA/Wikipedia, dựng chỉ mục và caption lần đầu, lưu cache zip (Drive trên Colab), lần sau đọc lại cache. Là bản viết lại gọn: luật từ chối đơn giản hơn package, không có bảng kết quả 114 câu.
 
 Các hướng dẫn Colab/Kaggle và bảng biến ở dưới áp dụng cho `final_end_to_end_cache.ipynb`. Mỗi notebook chạy từ đầu đến cuối (31 ô): kiểm tra kho, thống kê, demo pipeline, truy xuất ảnh, caption/VQA, đánh giá trực tiếp 10 mẫu, bảng và biểu đồ kết quả, phân tích lỗi, Gradio. Cả hai chỉ gọi package `artrag`, tự nhận môi trường (Kaggle, Colab hoặc local) và chọn profile tương ứng.
 
