@@ -1,4 +1,4 @@
-from artrag.ocr.reader import OCRLine, clean_lines, crop_regions, has_cjk, inscription_score, match_kb_name
+from artrag.ocr.reader import OCRLine, clean_lines, crop_regions, has_cjk, inscription_score, match_kb_name, match_kb_text
 
 
 def test_clean_lines_filters_noise_and_dupes():
@@ -62,3 +62,13 @@ def test_match_kb_name_handles_missing_spaces_truncation_and_ties():
     assert match_kb_name("FlowersandGrasses", names)[0] == "a"
     assert match_kb_name("Summer and Winter Landscapes (one of", names)[0] == "b"
     assert match_kb_name("Peonies in Spring", names) is None  # hai tranh trùng tên -> mơ hồ
+
+
+def test_match_kb_text_finds_ocr_snippet_in_description():
+    texts = {"a": "A hanging scroll with a poem: the wind sweeps the autumn river and geese cry over the empty hills.",
+             "b": "A portrait of a seated woman in a blue dress holding a fan.",
+             "c": "A portrait of a seated woman in a blue dress holding a fan."}
+    assert match_kb_text("the windsweeps the autumn river and geese cry", texts)[0] == "a"
+    assert match_kb_text("short", texts) is None                              # OCR quá ngắn
+    assert match_kb_text("portrait of a seated woman in a blue dress", texts) is None  # hai mô tả trùng -> mơ hồ
+    assert match_kb_text("completely unrelated text about volcanoes erupting", texts) is None

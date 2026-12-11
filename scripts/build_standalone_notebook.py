@@ -27,12 +27,15 @@ SKELETON = REPO / "scripts" / "standalone_skeleton.ipynb"
 
 ENTRIES = [
     "artrag.report.notebook", "artrag.app.gradio_app", "artrag.app.system", "artrag.tools.bootstrap", "artrag.tools.artifacts",
-    "artrag.eval.run_eval", "artrag.eval.run_matrix", "artrag.eval.aggregate", "artrag.eval.error_analysis", "artrag.eval.ocr_eval",
-    "artrag.eval.plots", "artrag.eval.calibrate", "artrag.data.fetch_cma", "artrag.data.build_kb", "artrag.data.enrich_wiki",
-    "artrag.data.build_ocr", "artrag.data.images", "artrag.index.clip_index", "artrag.index.text_index", "artrag.index.captions",
+    "artrag.eval.run_eval", "artrag.eval.aggregate", "artrag.eval.error_analysis", "artrag.eval.ocr_eval",
+    "artrag.data.fetch_cma", "artrag.data.build_kb", "artrag.data.enrich_wiki", "artrag.data.images", "artrag.index.clip_index", "artrag.index.text_index", "artrag.index.captions",
     "artrag.pipeline.rag",
 ]
-RESULT_DIRS = ["tables", "figures", "base", "t1_rerank_sweep", "t9_ocr"]
+RESULT_DIRS = ["tables", "figures", "t9_ocr"]                  # + một phần results/base (xem build())
+BASE_KEEP = ["config.yaml", "metrics.json", "error_analysis.csv", "error_summary.md"]
+CONFIG_KEEP = ["default.yaml", "models.yaml", "qtype_rules.yaml", "vqa_questions.yaml", "experiments/base.yaml"]
+CONFIG_KEEP_DIRS = ["profiles", "prompts"]
+MAX_CELL_BYTES = 110_000                                       # tách ô mã lớn hơn ngưỡng này
 
 
 def _mod_path(mod: str) -> Path | None:
@@ -41,6 +44,13 @@ def _mod_path(mod: str) -> Path | None:
         return p
     p = SRC / mod.replace(".", "/") / "__init__.py"
     return p if p.exists() else None
+
+
+def _docstring_only_init(p: Path) -> bool:
+    if p.name != "__init__.py" or p.parent == SRC / "artrag":
+        return False
+    return all(isinstance(n, ast.Expr) and isinstance(getattr(n, "value", None), ast.Constant)
+               for n in ast.parse(p.read_text(encoding="utf-8")).body)
 
 
 def closure() -> list[Path]:
@@ -69,7 +79,8 @@ def closure() -> list[Path]:
                 if base.startswith("artrag"):
                     stack.append(base)
                     stack += [base + "." + a.name for a in n.names]
-    return sorted(set(seen.values()), key=lambda p: p.as_posix())
+    keep = [p for p in set(seen.values()) if not _docstring_only_init(p)]
+    return sorted(keep, key=lambda p: p.as_posix())
 
 
 def norm_hash(text: str) -> str:
@@ -107,13 +118,103 @@ def skeleton_cells() -> list[dict]:
     return [{"cell_type": c["cell_type"], "text": "".join(c["source"])} for c in nb["cells"]]
 
 
+def base_predictions_subset() -> str:
+    """Chỉ giữ dự đoán `base` của các câu notebook thực sự dùng: 14 câu test đầu (mục 11, --limit 10) + các ca minh hoạ ở mục 9."""
+    sys.path.insert(0, str(SRC))
+    import os
+    os.chdir(REPO)
+    from artrag.report import notebook as nb  # noqa: PLC0415
+
+    keep = [json.loads(l)["qid"] for l in (REPO / "eval" / "qa.jsonl").read_text(encoding="utf-8").splitlines()
+            if l.strip() and json.loads(l)["split"] == "test"][:14]
+    keep += list(nb.error_examples("results", "base", n_ok=3, n_fail=3)["qid"])
+    keep = set(keep)
+    lines = [l for l in (REPO / "results/base/predictions_qa.jsonl").read_text(encoding="utf-8").splitlines()
+             if l.strip() and json.loads(l)["qid"] in keep]
+    return "\n".join(lines) + "\n"
+
+
+def appendix_cells(files: list[Path]) -> list[dict]:
+    """Phụ lục A: mỗi file là một khối <details> (thu gọn) chứa mã nguyên văn; gom theo thư mục, mỗi ô markdown <= MAX_CELL_BYTES."""
+    groups: dict[str, list[Path]] = {}
+    for p in files:
+        parts = p.relative_to(SRC / "artrag").parts
+        groups.setdefault(parts[0] if len(parts) > 1 else "(gốc)", []).append(p)
+    cells = [md("---\n## Phụ lục A. Mã nguồn hệ thống\n\n"
+                f"Toàn bộ {len(files)} file mã của package `artrag` (đúng nội dung mà ô nạp mã ở mục 2c ghi ra đĩa, đã kiểm hash). "
+                "Chỉ để **đọc**, không cần chạy. Bấm vào tên file để mở. Gom theo thư mục: " + ", ".join(f"`{g}`" for g in sorted(groups)) + ".")]
+    for name in sorted(groups):
+        buf, size, part = [], 0, 1
+
+        def flush():
+            nonlocal buf, size, part
+            if buf:
+                cells.append(md(f"### artrag/{name}" + (f" (phần {part})" if part > 1 or len(groups[name]) > len(buf) else "") + "\n\n" + "\n".join(buf)))
+                buf, size, part = [], 0, part + 1
+
+        for p in groups[name]:
+            text = p.read_text(encoding="utf-8").replace("\r\n", "\n")
+            n = len(text.encode())
+            if buf and size + n > MAX_CELL_BYTES:
+                flush()
+            fence = "~~~~" if "```" in text else "```"
+            buf.append(f"<details><summary><code>{p.relative_to(SRC).as_posix()}</code> ({text.count(chr(10)) + 1} dòng)</summary>\n\n{fence}python\n{text.rstrip(chr(10))}\n{fence}\n\n</details>\n")
+            size += n
+        flush()
+    return cells
+
+
+def group_cells(files: list[Path]) -> list[dict]:
+    """(không còn dùng) Gộp các file mã theo thư mục thành ô ẩn (form)."""
+    groups: dict[str, list[Path]] = {}
+    for p in files:
+        parts = p.relative_to(SRC / "artrag").parts
+        groups.setdefault(parts[0] if len(parts) > 1 else "(gốc)", []).append(p)
+    cells: list[dict] = []
+    for name in sorted(groups):
+        batch, size, part = [], 0, 1
+        paths = groups[name]
+        for i, p in enumerate(paths):
+            n = len(p.read_bytes())
+            if batch and size + n > MAX_CELL_BYTES:
+                cells.append(_src_cell(name, batch, part)); batch, size, part = [], 0, part + 1
+            batch.append(p); size += n
+        if batch:
+            cells.append(_src_cell(name, batch, part if part > 1 else 0))
+    return cells
+
+
+def raw_body(text: str, where) -> str:
+    """Nội dung dạng chuỗi thô r\'\'\'...\'\'\' (code hiện nguyên dạng, đọc được). Dừng nếu không nhúng an toàn được."""
+    if "\'\'\'" in text or text.endswith("\\") or "\r" in text:
+        raise SystemExit(f"{where}: không nhúng được dạng chuỗi thô (chứa ba dấu nháy đơn / kết thúc bằng backslash / CR)")
+    return text if text.endswith("\n") else text + "\n"
+
+
+def _src_cell(group: str, batch: list[Path], part: int) -> dict:
+    title = f"Mã nguồn: artrag/{group}" + (f" (phần {part})" if part else "")
+    body = [f'#@title {title} ({len(batch)} file) — bấm "Show code" để xem {{ display-mode: "form" }}', "_FILES = {"]
+    for p in batch:
+        text = p.read_text(encoding="utf-8")
+        body.append(f"  {p.relative_to(REPO).as_posix()!r}: r\'\'\'" + raw_body(text, p) + "\'\'\',")
+    body.append("}")
+    body += ["for _rel, _text in _FILES.items():",
+             "    _p = Path(WORK) / \"art_rag\" / _rel",
+             "    _p.parent.mkdir(parents=True, exist_ok=True)",
+             "    with open(_p, \"w\", encoding=\"utf-8\", newline=\"\\n\") as _f:",
+             "        _f.write(_text)",
+             f"print(\"Đã ghi {len(batch)} file: artrag/{group}\")"]
+    return code("\n".join(body) + "\n")
+
+
 def build() -> dict:
     sk = skeleton_cells()
     files = closure()
     rel = lambda p: p.relative_to(REPO).as_posix()  # noqa: E731
     manifest = {rel(p): sha(p) for p in files}
-    cfg_files = {p.relative_to(REPO).as_posix(): p.read_text(encoding="utf-8") for p in sorted((REPO / "configs").rglob("*")) if p.is_file()}
-    eval_files = {p.relative_to(REPO).as_posix(): p.read_text(encoding="utf-8") for p in sorted((REPO / "eval").glob("*.jsonl"))}
+    cfg_paths = [REPO / "configs" / k for k in CONFIG_KEEP] + [q for d in CONFIG_KEEP_DIRS for q in sorted((REPO / "configs" / d).rglob("*")) if q.is_file()]
+    cfg_files = {p.relative_to(REPO).as_posix(): p.read_text(encoding="utf-8") for p in cfg_paths}
+    eval_files = {"eval/qa.jsonl": (REPO / "eval" / "qa.jsonl").read_text(encoding="utf-8")}
     for k in list(cfg_files) + list(eval_files):
         manifest[k] = norm_hash(cfg_files.get(k) or eval_files[k])
 
@@ -122,7 +223,16 @@ def build() -> dict:
         for d in RESULT_DIRS:
             for p in sorted((REPO / "results" / d).rglob("*")):
                 if p.is_file():
-                    z.write(p, p.relative_to(REPO).as_posix())
+                    if p.suffix == ".png":                      # biểu đồ: giảm bảng màu để notebook nhẹ (nội dung không đổi)
+                        from PIL import Image
+                        bio = io.BytesIO()
+                        Image.open(p).convert("RGB").quantize(colors=96).save(bio, "PNG", optimize=True)
+                        z.writestr(p.relative_to(REPO).as_posix(), bio.getvalue())
+                    else:
+                        z.write(p, p.relative_to(REPO).as_posix())
+        for name in BASE_KEEP:
+            z.write(REPO / "results" / "base" / name, f"results/base/{name}")
+        z.writestr("results/base/predictions_qa.jsonl", base_predictions_subset())
     results_b64 = base64.b64encode(buf.getvalue()).decode()
 
     cells: list[dict] = []
@@ -148,12 +258,15 @@ def build() -> dict:
     cfg = cfg.replace("cache_pack.zip", "cache_pack_standalone.zip")
     cfg = cfg.replace("else None)", 'else os.environ.get("SA_CACHE"))')
     cfg = cfg.replace('RESULTS_PATH = ""                      # (tuỳ chọn) results.zip chứa thư mục results/ tính sẵn, trên Drive\n', "")
+    cfg = "\n".join(l for l in cfg.splitlines() if not l.startswith(("RUN_FULL_MATRIX", "REGENERATE_TABLES"))) + "\n"
     cfg += (
         '\nWORK = "/kaggle/working" if IN_KAGGLE else "/content" if IN_COLAB else os.environ.get("SA_WORK", str(Path.cwd()))\n'
         "Path(WORK).mkdir(parents=True, exist_ok=True)\n"
         "os.chdir(WORK)                                      # các ô %%writefile ở mục 2c ghi tương đối từ thư mục này\n"
         'ROOT = Path(WORK) / "art_rag"                       # gốc \'repo\' được dựng lại từ mã nhúng\n'
         'EXTRA_OVERRIDES = []                                # ví dụ ["llm.backend=flan_t5", "llm.model=flan_t5"]\n'
+        'if PROFILE == "api" and not (os.environ.get("NVIDIA_API_KEY") or os.environ.get("SECOND_NVIDIA_API_KEY")):\n'
+        '    EXTRA_OVERRIDES.append("llm.fallback=null")      # profile api mặc định dự phòng NVIDIA NIM; không có khoá NIM thì chỉ dùng Groq\n'
         'SET_ARGS = " ".join(f"--set {x}" for x in EXTRA_OVERRIDES)\n'
     )
     cells.append(code(cfg))
@@ -171,6 +284,12 @@ def build() -> dict:
         "    for line in p.stdout:\n"
         '        print(line, end="")\n'
         "    return p.wait()\n\n"
+        "def sh_ok(cmd):\n"
+        '    """Như sh nhưng dừng ngay (kèm mã lỗi) nếu lệnh thất bại, để không dựng thiếu thành phần mà không biết."""\n'
+        "    rc = sh(cmd)\n"
+        "    if rc != 0:\n"
+        '        raise RuntimeError(f"Lệnh thất bại (mã {rc}): {cmd}. Xem log ngay phía trên để biết nguyên nhân.")\n'
+        "    return rc\n\n"
         "if IN_COLAB or IN_KAGGLE:\n"
         '    sh("nvidia-smi --query-gpu=name,memory.total --format=csv")\n'
         "    sh(f\"{sys.executable} -m pip install -q 'transformers>=4.46,<4.47' 'accelerate>=1.1,<1.6' 'sentence-transformers>=4.1,<5' \"\n"
@@ -191,34 +310,27 @@ def build() -> dict:
     cells.append(md(
         "## 2c. Mã nguồn hệ thống (nhúng nguyên văn)\n\n"
         f"Các ô dưới đây (**{len(files)} file mã**) là toàn bộ mã của package `artrag` mà hệ thống dùng, nhúng **nguyên văn, không chỉnh sửa**: "
-        "đó chính là mã đã chạy ra kết quả trong báo cáo. Mỗi ô dùng `%%writefile` để ghi file vào `art_rag/src/artrag/...`. "
-        "Sau đó cấu hình (`configs/`), bộ câu hỏi đánh giá (`eval/`) và kết quả đã đo (`results/`) cũng được ghi ra, rồi ô kiểm hash xác nhận từng file khớp bản gốc. "
-        "Bạn có thể đọc từng module ngay trong notebook; các mục phía sau chỉ gọi lại các hàm/CLI này."))
-    last_dir = None
-    for p in files:
-        d = p.parent.relative_to(SRC).as_posix()
-        if d != last_dir:
-            cells.append(md(f"### Module `{d}`" if d != "artrag" else "### Module `artrag` (gốc)"))
-            last_dir = d
-        cells.append(code(f"%%writefile art_rag/{rel(p)}\n" + p.read_text(encoding="utf-8")))
-    cells.append(md("### Cấu hình, bộ câu hỏi đánh giá và kết quả đã đo"))
+        "đó chính là mã đã chạy ra kết quả trong báo cáo. Để notebook nhẹ, mã được **nén vào một ô ẩn** (ghi ra `art_rag/src/artrag/...`); "
+        "cấu hình (`configs/`), bộ câu hỏi đánh giá (`eval/`) và kết quả đã đo (`results/`) cũng được ghi ra, rồi ô kiểm hash xác nhận từng file khớp bản gốc. "
+        "**Muốn đọc mã: xem Phụ lục A ở cuối notebook** (mỗi file một khối, bấm để mở). Các mục phía sau chỉ gọi lại các hàm/CLI này."))
+    # gói mã + cấu hình + bộ câu hỏi thành một zip nén (ô ẩn); phụ lục cuối notebook hiển thị cùng các file đó dạng đọc được
+    cbuf = io.BytesIO()
+    with zipfile.ZipFile(cbuf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for p in files:
+            z.writestr(rel(p), p.read_text(encoding="utf-8").replace("\r\n", "\n"))
+        for k, v in {**cfg_files, **eval_files}.items():
+            z.writestr(k, v.replace("\r\n", "\n"))
+    with zipfile.ZipFile(io.BytesIO(cbuf.getvalue())) as z:           # kiểm: giải nén ra đúng hash đã khai
+        assert all(norm_hash(z.read(k).decode("utf-8")) == h for k, h in manifest.items()), "gói mã không khớp manifest"
+    cells.append(md("### Nạp mã nguồn, cấu hình và kết quả đã đo\n\nHai ô **thu gọn** bên dưới chứa gói mã nén (`zlib`) và gói kết quả đã đo; chúng chỉ ghi file ra đĩa. "
+                    "Mã nguồn đọc được ở **Phụ lục A** cuối notebook (từng file một)."))
     cells.append(code(
-        "# Cấu hình (configs/): default, profiles (local/colab/kaggle/api), models, experiments, prompts, qtype_rules...\n"
-        "import json\n"
-        "CONFIG_FILES = " + json.dumps(cfg_files, ensure_ascii=False, indent=1) + "\n"
-        "for _rel, _text in CONFIG_FILES.items():\n"
-        "    _p = Path(WORK) / \"art_rag\" / _rel\n"
-        "    _p.parent.mkdir(parents=True, exist_ok=True)\n"
-        "    _p.write_text(_text, encoding=\"utf-8\")\n"
-        "print(\"Đã ghi\", len(CONFIG_FILES), \"file cấu hình\")\n"))
-    cells.append(code(
-        "# Bộ câu hỏi đánh giá (eval/): qa.jsonl (câu hỏi đáp), retrieval_visual.jsonl (truy vấn mô tả ảnh)\n"
-        "EVAL_FILES = " + json.dumps(eval_files, ensure_ascii=False) + "\n"
-        "for _rel, _text in EVAL_FILES.items():\n"
-        "    _p = Path(WORK) / \"art_rag\" / _rel\n"
-        "    _p.parent.mkdir(parents=True, exist_ok=True)\n"
-        "    _p.write_text(_text, encoding=\"utf-8\")\n"
-        "print(\"Đã ghi\", len(EVAL_FILES), \"file bộ câu hỏi\")\n"))
+        f'#@title Gói mã nguồn nén ({len(files)} file mã + cấu hình + bộ câu hỏi) — đọc code ở Phụ lục A cuối notebook {{ display-mode: "form" }}\n'
+        "import base64, io, zipfile\n"
+        "_C = (\n" + "\n".join(f'    "{c}"' for c in (lambda s: [s[i:i + 120] for i in range(0, len(s), 120)])(base64.b64encode(cbuf.getvalue()).decode())) + "\n)\n"
+        "with zipfile.ZipFile(io.BytesIO(base64.b64decode(_C))) as _z:\n"
+        "    _z.extractall(Path(WORK) / \"art_rag\")\n"
+        "    print(\"Đã ghi\", len(_z.namelist()), \"file mã nguồn/cấu hình\")\n"))
     chunks = [results_b64[i:i + 120] for i in range(0, len(results_b64), 120)]
     cells.append(code(
         '#@title Kết quả đã đo (results/: bảng T1-T5, biểu đồ, dự đoán của thí nghiệm base, OCR) — dữ liệu nhúng sẵn { display-mode: "form" }\n'
@@ -246,8 +358,29 @@ def build() -> dict:
 
     # --- 2b. Dựng dữ liệu (từ skeleton) -----------------------------------------------
     body = sk[5:]
+    body = [c for c in body if not (c["cell_type"] == "code" and (c["text"].startswith("if RUN_FULL_MATRIX:")
+            or c["text"].startswith('with section("Tổng hợp, hiệu chỉnh, biểu đồ")')))]
     for c in body:
         t = c["text"]
+        t = t.replace("--task both", "--task qa")
+        if c["cell_type"] == "code" and ("artrag.index." in t or "artrag.data." in t or "artrag.tools.artifacts" in t) and "sh_ok" not in t:
+            t = t.replace('sh(f"{PY}', 'sh_ok(f"{PY}')
+        if c["cell_type"] == "code" and t.startswith('if not component_status(DATA)["images"]:'):
+            t = (
+                "def _images_linked(d):    # bảng KB phải có cột image_path trỏ tới file ảnh (build_kb dựng lại bảng sẽ làm mất cột này)\n"
+                "    f = Path(d) / \"kb\" / \"artworks.parquet\"\n"
+                "    if not f.is_file():\n"
+                "        return False\n"
+                "    import pandas as pd\n"
+                "    fr = pd.read_parquet(f)\n"
+                "    return \"image_path\" in fr and fr[\"image_path\"].notna().mean() > 0.9\n\n"
+                "if not component_status(DATA)[\"images\"] or not _images_linked(DATA):\n"
+                "    BUILT_SOMETHING = True\n"
+                "    sh_ok(f\"{PY} -m artrag.data.images {LIM} --profile {BUILD_PROFILE}\")   # ảnh đã tải thì bỏ qua, chỉ điền lại image_path\n"
+                "else:\n"
+                "    print(\"Ảnh đã có và đã gắn vào KB -> bỏ qua\")\n")
+        t = t.replace("(b) Ma trận thí nghiệm đầy đủ chỉ chạy khi `RUN_FULL_MATRIX = True`.\n(c) Tổng hợp bảng, hiệu chỉnh ngưỡng từ chối, vẽ biểu đồ.\n(d) Hiển thị",
+                      "(b) Hiển thị")
         if c["cell_type"] == "code" and t.startswith("from artrag.tools.bootstrap import component_status, is_ready"):
             t = (
                 "from artrag.tools.bootstrap import component_status, is_ready\n\n"
@@ -347,6 +480,8 @@ def build() -> dict:
                 "\n\n**Tái lập.** Notebook này chứa toàn bộ mã nguồn (mục 2c, có kiểm hash) nên chạy độc lập từ đầu đến cuối: cài thư viện → ghi mã → "
                 "dựng dữ liệu và cache (lần đầu) → demo → đánh giá → Gradio. Kết quả đã đo của báo cáo được nhúng sẵn ở mục 8–9 và đối chiếu ở mục 11.")
         cells.append(md(t) if c["cell_type"] == "markdown" else code(t))
+
+    cells += appendix_cells(files)
 
     return {"cells": cells, "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
                                          "language_info": {"name": "python"}}, "nbformat": 4, "nbformat_minor": 5}

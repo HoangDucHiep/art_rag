@@ -81,6 +81,39 @@ def inscription_score(ocr_text: str, gold: str) -> float:
     return max(fuzz.partial_ratio(t, o) for t in tokens)
 
 
+def match_kb_text(
+    ocr_text: str,
+    texts: Mapping[str, str],
+    min_score: float = 90.0,
+    min_chars: int = 25,
+) -> tuple[str, float] | None:
+    """Tìm đoạn mô tả (``texts``: id -> mô tả dài) chứa chữ OCR (thơ, nhãn, chú thích...).
+
+    Khác ``match_kb_name``: chữ OCR là chuỗi **ngắn** nằm trong mô tả **dài**, nên dùng
+    ``partial_ratio`` của OCR trong mô tả. Bỏ dấu và khoảng trắng như ``match_kb_name``;
+    OCR quá ngắn (< ``min_chars``) hoặc hoà điểm giữa hai tranh -> ``None`` (không đoán).
+    """
+    from rapidfuzz import fuzz  # noqa: PLC0415
+
+    o = _fold(ocr_text).replace(" ", "")
+    if len(o) < min_chars:
+        return None
+    scored: list[tuple[float, str]] = []
+    for key, text in texts.items():
+        d = _fold(text).replace(" ", "")
+        if len(d) < len(o):
+            continue
+        score = fuzz.partial_ratio(o, d)
+        if score >= min_score:
+            scored.append((score, key))
+    if not scored:
+        return None
+    scored.sort(key=lambda t: -t[0])
+    if len(scored) > 1 and scored[0][0] - scored[1][0] < 1e-6:
+        return None
+    return scored[0][1], float(scored[0][0])
+
+
 def match_kb_name(
     ocr_text: str,
     names: Mapping[str, str],

@@ -66,15 +66,15 @@ data:
     max_words_per_chunk: 250
     max_exhibitions: 10
     # --- Chiến lược chunking (T1.5, ablation T1b) ---
-    # `sentence` = C1 (baseline, mặc định cho mọi field)
+    # `sentence` = C1 (baseline cũ). Mặc định hiện tại: C3 `semantic` cho description + artist_bio (chuyển 2026-12-11), `sentence` cho các field còn lại.
     # `item`     = C2 (tách theo mục tự nhiên, dùng cho field danh sách)
     # `semantic` = C3 (tách theo đoạn văn, dùng cho field văn xuôi dài)
-    strategy_description: sentence
+    strategy_description: semantic
     strategy_did_you_know: sentence
     strategy_overview: sentence
     strategy_provenance: sentence
     strategy_exhibitions: sentence
-    strategy_artist_bio: sentence
+    strategy_artist_bio: semantic
     semantic_target_words: 120
     semantic_max_words: 250
     semantic_min_words: 40
@@ -205,7 +205,7 @@ vlm:
   max_side: 768
 
 # T9.6: OCR chữ trên ảnh (RapidOCR). enabled=false: tắt dùng OCR trong pipeline.
-ocr: {enabled: false, regions: [full], upscale: 2.0, min_conf: 0.6, min_chars: 3, match_score: 92}
+ocr: {enabled: false, regions: [full], upscale: 2.0, min_conf: 0.6, min_chars: 3, match_score: 92, match_description: true, desc_match_score: 90, desc_min_chars: 25}
 
 # T9.2: luật R6 CONTRADICTION — NLI giữa câu trả lời và bằng chứng được trích (tắt mặc định).
 contradiction: {enabled: false, tau: 0.8, mode: drop}
